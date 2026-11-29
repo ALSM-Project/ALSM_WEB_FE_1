@@ -15,7 +15,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { Button, toast } from '@/shared/ui';
-import { env } from '@/shared/constants/env';
+import { useDocumentPreview } from '@/shared/utils/documentBlob';
 import { ContractDocument } from './ContractDocument';
 import { billingService } from '../services/billing.service';
 
@@ -37,8 +37,6 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
 }) => {
   const [zoomLevel, setZoomLevel] = useState<number>(100);
   const [activeTab, setActiveTab] = useState<'a4' | 'html'>('a4');
-  const [htmlContent, setHtmlContent] = useState<string | null>(null);
-  const [loadingHtml, setLoadingHtml] = useState<boolean>(false);
 
   // Local copy of contract so signed state renders immediately in viewer
   const [currentContract, setCurrentContract] = useState<any>(contract);
@@ -93,23 +91,8 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
     };
   }, [isOpen, onClose, showSignDialog]);
 
-  useEffect(() => {
-    if (activeTab === 'html' && !htmlContent && (currentContract?.id || currentContract?._id)) {
-      setLoadingHtml(true);
-      const contractId = currentContract.id || currentContract._id;
-      const apiBase = env.apiBaseUrl.replace(/\/+$/, '');
-      const url = `${apiBase}/api/v1/enterprise-contracts/${contractId}/pdf?format=html`;
-      const token = localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
-
-      fetch(url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      })
-        .then((res) => res.text())
-        .then((html) => setHtmlContent(html))
-        .catch((err) => console.error('[ContractPreviewModal] Failed to load HTML:', err))
-        .finally(() => setLoadingHtml(false));
-    }
-  }, [activeTab, htmlContent, currentContract?.id, currentContract?._id]);
+  const documentId = isOpen && activeTab === 'html' ? currentContract?.id || currentContract?._id : undefined;
+  const preview = useDocumentPreview(documentId, billingService.getContractPreviewBlob);
 
   // Canvas coordinate mapping with resolution scaling
   const getCanvasCoords = (
@@ -402,28 +385,26 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
           <div className="w-full max-w-4xl bg-white rounded-lg shadow-2xl overflow-hidden min-h-[900px] flex flex-col my-4 pb-12">
             <div className="p-3 bg-neutral-100 border-b border-neutral-300 flex items-center justify-between text-xs text-neutral-600">
               <span>Synchronized from Backend: Enterprise Contract Formal HTML Template</span>
-              <a
-                href={`${env.apiBaseUrl.replace(/\/+$/, '')}/api/v1/enterprise-contracts/${currentContract.id || currentContract._id}/pdf?format=html`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold"
-              >
-                Open in new tab <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              {preview?.url && (
+                <a href={preview.url} download="ALSM-Contract.html" className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold">
+                  Download HTML <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
             </div>
-            {loadingHtml ? (
+            {documentId && !preview ? (
               <div className="flex-1 flex flex-col items-center justify-center p-12 text-slate-500">
                 <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mb-3" />
                 <span>Loading full HTML document from backend...</span>
               </div>
-            ) : htmlContent ? (
+            ) : preview?.url ? (
               <iframe
-                srcDoc={htmlContent}
+                src={preview.url}
+                sandbox=""
                 title="Contract Server Preview"
                 className="w-full flex-1 min-h-[900px] border-none"
               />
             ) : (
-              <div className="p-12 text-center text-red-500">Failed to load HTML content from server.</div>
+              <div className="p-12 text-center text-red-500">{preview?.error ?? 'No contract document is available.'}</div>
             )}
           </div>
         )}

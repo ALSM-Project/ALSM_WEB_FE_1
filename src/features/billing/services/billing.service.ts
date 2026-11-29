@@ -1,5 +1,5 @@
 import { apiClient } from '@/services/api/apiClient';
-import { env } from '@/shared/constants/env';
+import { contractPdf, saveDocument } from '@/shared/utils/documentBlob';
 import {
   mockCurrentSubscription,
   mockQRDetails,
@@ -298,38 +298,16 @@ export class BillingService {
   }
 
   async downloadContractPdf(contractId: string, contractNumber: string): Promise<void> {
-    const apiBase = env.apiBaseUrl.replace(/\/+$/, '');
-    const url = `${apiBase}/api/v1/enterprise-contracts/${contractId}/pdf?download=true`;
-
-    try {
-      const token = localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
-      const response = await fetch(url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!response.ok) throw new Error('Download failed');
-      const blob = await response.blob();
-      const downloadUrl = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = downloadUrl;
-      a.download = `ALSM-Contract-${contractNumber}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(downloadUrl);
-      document.body.removeChild(a);
-    } catch {
-      window.open(url, '_blank');
-    }
+    const blob = await contractPdf(apiClient.get<Blob>(`/enterprise-contracts/${encodeURIComponent(contractId)}/pdf?download=true`, {
+      responseType: 'blob',
+    }));
+    saveDocument(blob, `ALSM-Contract-${contractNumber}.pdf`);
   }
 
-  async getContractPreviewHtml(contractId: string): Promise<string> {
-    const apiBase = env.apiBaseUrl.replace(/\/+$/, '');
-    const url = `${apiBase}/api/v1/enterprise-contracts/${contractId}/pdf?format=html`;
-    const token = localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
-    const response = await fetch(url, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+  async getContractPreviewBlob(contractId: string): Promise<Blob> {
+    return apiClient.get<Blob>(`/enterprise-contracts/${encodeURIComponent(contractId)}/pdf?format=html`, {
+      responseType: 'blob',
     });
-    if (!response.ok) throw new Error('Failed to load contract preview HTML');
-    return response.text();
   }
 
   // ─── Payment (QR) ────────────────────────────────────────

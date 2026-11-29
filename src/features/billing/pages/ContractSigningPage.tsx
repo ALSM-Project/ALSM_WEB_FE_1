@@ -1,3 +1,4 @@
+import { documentError } from '@/shared/utils/documentBlob';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -138,7 +139,7 @@ export const ContractSigningPage: React.FC = () => {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => void billingService.downloadContractPdf(contract.id || contractId!, contract.contractNumber)}
+            onClick={() => void billingService.downloadContractPdf(contract.id || contractId!, contract.contractNumber).catch((err: unknown) => toast.error(documentError(err)))}
             className="inline-flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 shadow-sm transition cursor-pointer"
           >
             <Download className="w-4 h-4 text-slate-500" />
