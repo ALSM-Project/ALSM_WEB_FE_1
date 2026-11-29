@@ -6,7 +6,8 @@ import {
   ShieldCheck,
   AlertCircle,
 } from 'lucide-react';
-import { Button } from '@/shared/ui';
+import { Button, toast } from '@/shared/ui';
+import { documentError } from '@/shared/utils/documentBlob';
 import { billingService } from '../services/billing.service';
 import { ContractPreviewModal } from '../components/ContractPreviewModal';
 
@@ -17,6 +18,12 @@ export const ContractPreviewPage: React.FC = () => {
   const [contract, setContract] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const downloadPdf = () => {
+    if (!contractId || !contract) return;
+    void billingService.downloadContractPdf(contractId, contract.contractNumber)
+      .catch((err: unknown) => toast.error(documentError(err)));
+  };
 
   const fetchContract = async () => {
     if (!contractId) return;
@@ -85,7 +92,7 @@ export const ContractPreviewPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            onClick={() => billingService.downloadContractPdf(contractId!, contract.contractNumber)}
+            onClick={downloadPdf}
             className="text-xs px-3.5 py-2 border-slate-300 text-slate-700"
           >
             <Download className="w-3.5 h-3.5 shrink-0" />
@@ -107,7 +114,7 @@ export const ContractPreviewPage: React.FC = () => {
         onClose={() => navigate(`/contracts/${contractId}`)}
         contract={contract}
         onSignClick={() => navigate(`/contracts/${contractId}`)}
-        onDownloadPdf={() => billingService.downloadContractPdf(contractId!, contract.contractNumber)}
+        onDownloadPdf={downloadPdf}
       />
     </div>
   );

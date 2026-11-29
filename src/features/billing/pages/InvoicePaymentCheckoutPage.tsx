@@ -1,3 +1,4 @@
+import { fragmentHandoff, workspaceOrigin } from '@/app/handoffUrl';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -72,7 +73,6 @@ export const InvoicePaymentCheckoutPage: React.FC = () => {
           invoiceNumber: res.invoiceNumber,
           contractNumber: res.contractNumber,
           paidAt: res.paidAt,
-          web3PortalUrl: res.web3PortalUrl,
           amountVnd: res.amountVnd,
           referenceCode: res.referenceCode,
           timestamp: new Date().toISOString(),
@@ -85,7 +85,6 @@ export const InvoicePaymentCheckoutPage: React.FC = () => {
       const normalizedStatus = (res.status || '').toUpperCase();
       if (normalizedStatus === 'PAID') {
         console.log('[PaymentCheckout] ✅ Invoice status is PAID! Triggering redirect flow...');
-        console.log('[PaymentCheckout] web3PortalUrl =', res.web3PortalUrl || 'http://localhost:3003');
         setIsPaid(true);
       } else {
         console.log(`[PaymentCheckout] ⏳ Invoice status is "${res.status}" (normalized: "${normalizedStatus}"), still polling...`);
@@ -126,16 +125,16 @@ export const InvoicePaymentCheckoutPage: React.FC = () => {
   }, [isPaid]);
 
   const getWeb3HandoffUrl = (baseUrl: string) => {
-    const cleanBase = baseUrl.replace(/\/+$/, '');
+    const cleanBase = workspaceOrigin(baseUrl);
     const accessToken = tokenStore.getAccessToken();
     const refreshToken = tokenStore.getRefreshToken();
     if (accessToken && refreshToken) {
-      return `${cleanBase}/auth/callback#access_token=${encodeURIComponent(accessToken)}&refresh_token=${encodeURIComponent(refreshToken)}`;
+      return fragmentHandoff(new URL('/auth/callback', cleanBase), { accessToken, refreshToken });
     }
     return cleanBase;
   };
 
-  const web3PortalUrl = data?.web3PortalUrl || 'http://localhost:3003';
+  const web3PortalUrl = workspaceOrigin(data?.web3PortalUrl);
 
   // Auto redirect countdown to Web 3
   useEffect(() => {
