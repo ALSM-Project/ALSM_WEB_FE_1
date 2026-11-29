@@ -18,6 +18,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Button } from '@/shared/ui/Button';
+import { toast } from '@/shared/ui';
+import { documentError } from '@/shared/utils/documentBlob';
 import { billingService } from '@/features/billing/services/billing.service';
 import { env } from '@/shared/constants/env';
 
@@ -374,7 +376,11 @@ export const CustomerContractsPage: React.FC = () => {
 
   const handleDownloadPdf = async (contractId: string) => {
     const contract = contracts.find((item) => item.id === contractId);
-    await billingService.downloadContractPdf(contractId, contract?.contractNumber || contractId);
+    try {
+      await billingService.downloadContractPdf(contractId, contract?.contractNumber || contractId);
+    } catch (error) {
+      toast.error(documentError(error));
+    }
   };
 
   const tabs: { key: ContractTab; label: string; count?: number }[] = [

@@ -1,3 +1,4 @@
+import { fragmentHandoff, workspaceOrigin } from '@/app/handoffUrl';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -24,7 +25,7 @@ import {
 import { Button, toast } from '@/shared/ui';
 import { billingService } from '../services/billing.service';
 import { generateCleanBankQrDataUrl } from '../../../shared/utils/bank-qr.helper';
-import { env } from '@/shared/constants/env';
+import { documentError } from '@/shared/utils/documentBlob';
 import { ContractPreviewModal } from '../components/ContractPreviewModal';
 import { tokenStore } from '@/services/api/tokenStore';
 
@@ -177,16 +178,16 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
   );
 
   const getWeb3HandoffUrl = (baseUrl: string) => {
-    const cleanBase = baseUrl.replace(/\/+$/, '');
+    const cleanBase = workspaceOrigin(baseUrl);
     const accessToken = tokenStore.getAccessToken();
     const refreshToken = tokenStore.getRefreshToken();
     if (accessToken && refreshToken) {
-      return `${cleanBase}/auth/callback#access_token=${encodeURIComponent(accessToken)}&refresh_token=${encodeURIComponent(refreshToken)}`;
+      return fragmentHandoff(new URL('/auth/callback', cleanBase), { accessToken, refreshToken });
     }
     return cleanBase;
   };
 
-  const web3PortalUrl = contract?.web3Activation?.web3PortalUrl || env.web3PortalUrl;
+  const web3PortalUrl = workspaceOrigin(contract?.web3Activation?.web3PortalUrl);
 
   // Auto redirect countdown to Web 3
   useEffect(() => {
@@ -331,9 +332,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
       setDownloadingPdf(true);
       await billingService.downloadContractPdf(contract.id || contractId!, contract.contractNumber);
     } catch (err) {
-      console.error('[ContractDetailPage] Download PDF failed:', err);
-      const apiBase = env.apiBaseUrl.replace(/\/+$/, '');
-      window.open(`${apiBase}/api/v1/enterprise-contracts/${contract.id || contractId}/pdf?download=true`, '_blank');
+      toast.error(documentError(err), { title: 'PDF download' });
     } finally {
       setDownloadingPdf(false);
     }

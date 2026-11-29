@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { authService } from '@/features/auth/services/auth.service';
 import { apiClient } from '@/services/api/apiClient';
 import { tokenStore } from '@/services/api/tokenStore';
-import { env } from '@/shared/constants/env';
+import { approvedCallback, fragmentHandoff, preferredOrigin } from './handoffUrl';
 import {
   isMfaChallenge,
   type AuthState,
@@ -71,101 +71,22 @@ export function isUserPartner(u: User | null | undefined): boolean {
   return partnerRoles.includes(role) || roles.some((r) => partnerRoles.includes(r));
 }
 
-function isWeb3PortalUrl(url: string): boolean {
-  const configuredWeb3Url = env.web3PortalUrl;
-  try {
-    if (new URL(url).origin === new URL(configuredWeb3Url).origin) return true;
-  } catch {
-    // Ignore invalid URL and fall back to substring checks
-  }
-  const lower = url.toLowerCase();
-  return lower.includes('3003') || lower.includes('web3') || lower.includes('workspace.alsmplatform');
-}
-
-function isStaffPortalUrl(url: string): boolean {
-  const configuredStaffUrl = env.staffPortalUrl;
-  try {
-    if (new URL(url).origin === new URL(configuredStaffUrl).origin) return true;
-  } catch {
-    // Ignore invalid URL and fall back to substring checks
-  }
-  const lower = url.toLowerCase();
-  return lower.includes('3002') || lower.includes('staff');
-}
-
-/**
- * Determine target portal URL for token handoff.
- * Supports:
- * 1. returnTo query param (e.g. from Web 3 https://workspace.alsmplatform.id.vn/auth/callback)
- * 2. PARTNER role default -> Web 3 (VITE_WEB3_PORTAL_URL || http://localhost:3003/auth/callback)
- * 3. Staff/Admin roles -> Web 2 Staff Portal (VITE_STAFF_PORTAL_URL || http://localhost:3002/auth/callback)
- */
-export function getTargetHandoffUrl(u: User | null | undefined): string | null {
-  if (!u) return null;
-
-  // 1. Check if returnTo query parameter is in URL
-  if (typeof window !== "undefined" && window.location) {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const returnTo = params.get("returnTo");
-      if (returnTo && (returnTo.startsWith("http://") || returnTo.startsWith("https://"))) {
-        // If returnTo points to Web 3 (Partner Portal), ONLY redirect if user is legitimately a partner with Web 3 access
-        if (isWeb3PortalUrl(returnTo)) {
-          if (isUserPartner(u) || u.hasWeb3Access) {
-            return returnTo;
-          }
-          // Standard customer or staff without Web 3 access must NOT be bounced to Web 3!
-          return null;
-        }
-
-        // If returnTo points to Web 2 (Staff Portal), ONLY redirect if user is staff/admin
-        if (isStaffPortalUrl(returnTo)) {
-          if (isUserStaffOrAdmin(u)) {
-            return returnTo;
-          }
-          return null;
-        }
-
-        return returnTo;
-      }
-    } catch {
-      // Ignore if URLSearchParams is unavailable
-    }
-  }
-
-  // 2. Internal staff / admin -> redirect to Web 2 (Staff Portal takes absolute priority for internal staff)
-  if (isUserStaffOrAdmin(u)) {
-    const staffUrl = env.staffPortalUrl;
-    return `${staffUrl}/auth/callback`;
-  }
-
-  // 3. PARTNER role or has Web 3 access -> redirect to Web 3
-  if (isUserPartner(u) || u.hasWeb3Access) {
-    const web3Url = env.web3PortalUrl;
-    return `${web3Url}/auth/callback`;
-  }
-
+export function getTargetHandoffUrl(user: User | null | undefined): string | null {
+  if (!user) return null;
+  const staff = isUserStaffOrAdmin(user);
+  const partner = isUserPartner(user) || user.hasWeb3Access;
+  const returnTo = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('returnTo');
+  const requested = approvedCallback(returnTo);
+  if (requested) return (requested.portal === 'staff' ? staff : partner) ? requested.url.href : null;
+  if (staff) return new URL('/auth/callback', preferredOrigin('staff')).href;
+  if (partner) return new URL('/auth/callback', preferredOrigin('workspace')).href;
   return null;
 }
 
-/**
- * Redirect user from FE1 to target portal (FE2 or FE3) with token handoff.
- * Clears FE1 tokens so that on any back-navigation FE1 won't loop.
- * For Web 3, passes tokens in URL hash fragment so secrets never enter query strings or server logs.
- */
-export async function redirectUserToPortal(targetUrl?: string | null): Promise<void> {
-  const staffUrl = env.staffPortalUrl;
-  const target = targetUrl || `${staffUrl}/auth/callback`;
-  console.log('[providers] redirectUserToPortal called with target:', target);
-  await tokenStore.handoff(({ accessToken, refreshToken }) => {
-    console.log('[providers] tokenStore.handoff callback executing! Navigating to target portal...');
-    if (isWeb3PortalUrl(target)) {
-      window.location.href = `${target}#access_token=${encodeURIComponent(accessToken)}&refresh_token=${encodeURIComponent(refreshToken)}`;
-    } else {
-      const separator = target.includes("?") ? "&" : "?";
-      window.location.href = `${target}${separator}access_token=${encodeURIComponent(accessToken)}&refresh_token=${encodeURIComponent(refreshToken)}`;
-    }
-  });
+export async function redirectUserToPortal(targetUrl: string): Promise<void> {
+  const target = approvedCallback(targetUrl);
+  if (!target) return;
+  await tokenStore.handoff((tokens) => window.location.assign(fragmentHandoff(target.url, tokens)));
 }
 
 const redirectAdminToStaffPortal = redirectUserToPortal;
