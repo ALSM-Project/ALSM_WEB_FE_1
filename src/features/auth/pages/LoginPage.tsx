@@ -17,6 +17,7 @@ import { useAuth, isUserStaffOrAdmin, getTargetHandoffUrl } from '@/app/provider
 import { isMfaChallenge, type User } from '../types/auth';
 
 import { ROUTES } from '@/shared/constants/routes';
+import { env } from '@/shared/constants/env';
 import { ApiError } from '@/services/api/apiError';
 import logo from '@/assets/logo.png';
 import alsm3dBg from '@/assets/alsm-3d-bg.jpg';
@@ -647,7 +648,7 @@ function toErrorMessage(err: unknown): string {
     }
     if (errorObj.message) {
       if (errorObj.message.includes('Network Error') || errorObj.message.includes('ERR_FAILED')) {
-        return 'Cannot connect to Backend server (http://localhost:3000). Please check backend service.';
+        return `Cannot connect to Backend server (${env.apiBaseUrl}). Please check backend service.`;
       }
       return errorObj.message;
     }

@@ -293,10 +293,6 @@ export class BillingService {
     return apiClient.post('/enterprise-contracts/generate-from-package', data);
   }
 
-  async simulateContractPayment(contractId: string): Promise<any> {
-    return apiClient.post(`/enterprise-contracts/${contractId}/simulate-payment`, {});
-  }
-
   async downloadContractPdf(contractId: string, contractNumber: string): Promise<void> {
     const blob = await contractPdf(apiClient.get<Blob>(`/enterprise-contracts/${encodeURIComponent(contractId)}/pdf?download=true`, {
       responseType: 'blob',
