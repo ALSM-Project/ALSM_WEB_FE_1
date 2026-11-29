@@ -15,6 +15,7 @@ import { Card, Button } from '@/shared/ui';
 import { billingService } from '../services/billing.service';
 import { generateCleanBankQrDataUrl } from '../../../shared/utils/bank-qr.helper';
 import { tokenStore } from '@/services/api/tokenStore';
+import { env } from '@/shared/constants/env';
 
 export const InvoicePaymentCheckoutPage: React.FC = () => {
   const { invoiceId, contractId } = useParams<{ invoiceId?: string; contractId?: string }>();
@@ -85,7 +86,7 @@ export const InvoicePaymentCheckoutPage: React.FC = () => {
       const normalizedStatus = (res.status || '').toUpperCase();
       if (normalizedStatus === 'PAID') {
         console.log('[PaymentCheckout] ✅ Invoice status is PAID! Triggering redirect flow...');
-        console.log('[PaymentCheckout] web3PortalUrl =', res.web3PortalUrl || 'http://localhost:3003');
+        console.log('[PaymentCheckout] web3PortalUrl =', res.web3PortalUrl || env.web3PortalUrl);
         setIsPaid(true);
       } else {
         console.log(`[PaymentCheckout] ⏳ Invoice status is "${res.status}" (normalized: "${normalizedStatus}"), still polling...`);
@@ -135,7 +136,7 @@ export const InvoicePaymentCheckoutPage: React.FC = () => {
     return cleanBase;
   };
 
-  const web3PortalUrl = data?.web3PortalUrl || 'http://localhost:3003';
+  const web3PortalUrl = data?.web3PortalUrl || env.web3PortalUrl;
 
   // Auto redirect countdown to Web 3
   useEffect(() => {

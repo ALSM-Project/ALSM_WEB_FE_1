@@ -10,7 +10,6 @@ vi.mock('../services/billing.service', () => ({
     signCustomerContract: vi.fn(),
     submitContractPayment: vi.fn(),
     confirmContractPayment: vi.fn(),
-    simulateContractPayment: vi.fn(),
     downloadContractPdf: vi.fn(),
   },
 }));

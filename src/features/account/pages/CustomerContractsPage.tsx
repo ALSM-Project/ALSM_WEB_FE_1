@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/shared/ui/Button';
 import { billingService } from '@/features/billing/services/billing.service';
+import { env } from '@/shared/constants/env';
 
 type ContractTab =
   | 'ALL'
@@ -464,7 +465,7 @@ export const CustomerContractsPage: React.FC = () => {
           </div>
           {(stats.active + stats.completed > 0) && (
             <a
-              href="http://localhost:3003"
+              href={env.web3PortalUrl}
               target="_blank"
               rel="noreferrer"
               className="mt-3 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#244A70] hover:bg-[#1B3856] text-white text-xs font-semibold shadow-xs transition-colors"
@@ -710,7 +711,7 @@ export const CustomerContractsPage: React.FC = () => {
 
                           {contract.status === 'Active' && (
                             <a
-                              href="http://localhost:3003"
+                              href={env.web3PortalUrl}
                               target="_blank"
                               rel="noreferrer"
                               className="text-xs text-[#244A70] hover:text-[#1B3856] font-semibold flex items-center gap-1 cursor-pointer"

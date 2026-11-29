@@ -186,7 +186,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
     return cleanBase;
   };
 
-  const web3PortalUrl = contract?.web3Activation?.web3PortalUrl || 'http://localhost:3003';
+  const web3PortalUrl = contract?.web3Activation?.web3PortalUrl || env.web3PortalUrl;
 
   // Auto redirect countdown to Web 3
   useEffect(() => {

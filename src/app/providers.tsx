@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { authService } from '@/features/auth/services/auth.service';
 import { apiClient } from '@/services/api/apiClient';
 import { tokenStore } from '@/services/api/tokenStore';
+import { env } from '@/shared/constants/env';
 import {
   isMfaChallenge,
   type AuthState,
@@ -71,7 +72,7 @@ export function isUserPartner(u: User | null | undefined): boolean {
 }
 
 function isWeb3PortalUrl(url: string): boolean {
-  const configuredWeb3Url = import.meta.env.VITE_WEB3_PORTAL_URL || 'http://localhost:3003';
+  const configuredWeb3Url = env.web3PortalUrl;
   try {
     if (new URL(url).origin === new URL(configuredWeb3Url).origin) return true;
   } catch {
@@ -82,7 +83,7 @@ function isWeb3PortalUrl(url: string): boolean {
 }
 
 function isStaffPortalUrl(url: string): boolean {
-  const configuredStaffUrl = import.meta.env.VITE_STAFF_PORTAL_URL || 'http://localhost:3002';
+  const configuredStaffUrl = env.staffPortalUrl;
   try {
     if (new URL(url).origin === new URL(configuredStaffUrl).origin) return true;
   } catch {
@@ -134,13 +135,13 @@ export function getTargetHandoffUrl(u: User | null | undefined): string | null {
 
   // 2. Internal staff / admin -> redirect to Web 2 (Staff Portal takes absolute priority for internal staff)
   if (isUserStaffOrAdmin(u)) {
-    const staffUrl = import.meta.env.VITE_STAFF_PORTAL_URL || "http://localhost:3002";
+    const staffUrl = env.staffPortalUrl;
     return `${staffUrl}/auth/callback`;
   }
 
   // 3. PARTNER role or has Web 3 access -> redirect to Web 3
   if (isUserPartner(u) || u.hasWeb3Access) {
-    const web3Url = import.meta.env.VITE_WEB3_PORTAL_URL || "http://localhost:3003";
+    const web3Url = env.web3PortalUrl;
     return `${web3Url}/auth/callback`;
   }
 
@@ -153,7 +154,7 @@ export function getTargetHandoffUrl(u: User | null | undefined): string | null {
  * For Web 3, passes tokens in URL hash fragment so secrets never enter query strings or server logs.
  */
 export async function redirectUserToPortal(targetUrl?: string | null): Promise<void> {
-  const staffUrl = import.meta.env.VITE_STAFF_PORTAL_URL || "http://localhost:3002";
+  const staffUrl = env.staffPortalUrl;
   const target = targetUrl || `${staffUrl}/auth/callback`;
   console.log('[providers] redirectUserToPortal called with target:', target);
   await tokenStore.handoff(({ accessToken, refreshToken }) => {
