@@ -153,15 +153,15 @@ export class BillingService {
           paidAt: inv.paidAt || null,
           organizationName: inv.organizationName,
           customerEmail: inv.customerEmail,
-          subtotal: inv.subtotal || inv.subtotalVnd || (amount * 0.9),
-          tax: inv.tax || inv.taxAmountVnd || (amount * 0.1),
+          subtotal: inv.subtotalVnd ?? inv.subtotal,
+          tax: inv.taxAmountVnd ?? inv.tax,
           items,
           downloadUrl: inv.downloadUrl || `/api/v1/billing/invoices/${inv.id || inv._id}/receipt.pdf`,
         };
       });
     } catch (err) {
       console.error('[BillingService] API GET /billing/invoices failed:', err);
-      return [];
+      throw err;
     }
   }
 
@@ -200,23 +200,15 @@ export class BillingService {
       paidAt: inv.paidAt || null,
       organizationName: inv.organizationName,
       customerEmail: inv.customerEmail,
-      subtotal: inv.subtotal || inv.subtotalVnd || (amount * 0.9),
-      tax: inv.tax || inv.taxAmountVnd || (amount * 0.1),
+      subtotal: inv.subtotalVnd ?? inv.subtotal,
+      tax: inv.taxAmountVnd ?? inv.tax,
       items,
       downloadUrl: inv.downloadUrl || `/api/v1/billing/invoices/${inv.id || inv._id}/receipt.pdf`,
     };
   }
 
   async downloadReceiptPdf(id: string): Promise<Blob> {
-    try {
-      const res = await apiClient.get<Blob>(`/billing/invoices/${id}/receipt.pdf`, {
-        responseType: 'blob',
-      });
-      return res instanceof Blob ? res : new Blob([res as any], { type: 'application/pdf' });
-    } catch (err) {
-      console.warn(`[BillingService] Failed to download receipt for ${id}:`, err);
-      return new Blob([`%PDF-1.4 simulated receipt for invoice ${id}`], { type: 'application/pdf' });
-    }
+    return contractPdf(apiClient.get<Blob>(`/billing/invoices/${encodeURIComponent(id)}/receipt.pdf`, { responseType: 'blob' }));
   }
 
   // ─── Enterprise Contract & E-Sign & Web 3 Activation ─────
