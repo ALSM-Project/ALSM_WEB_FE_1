@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { Card, Button } from '@/shared/ui';
 import { billingService } from '../services/billing.service';
-import { generateCleanBankQrDataUrl } from '../../../shared/utils/bank-qr.helper';
 import { tokenStore } from '@/services/api/tokenStore';
 
 export const InvoicePaymentCheckoutPage: React.FC = () => {
@@ -39,17 +38,7 @@ export const InvoicePaymentCheckoutPage: React.FC = () => {
   const [cleanQrUrl, setCleanQrUrl] = useState<string>('');
 
   useEffect(() => {
-    if (data?.qrDataUrl && !data.qrDataUrl.includes('vietqr.io')) {
-      setCleanQrUrl(data.qrDataUrl);
-    } else if (data) {
-      generateCleanBankQrDataUrl({
-        bankBin: '970422',
-        accountNumber: data.accountNumber || '0899886249',
-        accountName: data.accountName || 'ALSM TECHNOLOGY SOLUTIONS',
-        amount: data.amountVnd,
-        message: data.referenceCode,
-      }).then(setCleanQrUrl).catch(() => {});
-    }
+    setCleanQrUrl(data?.paymentDetails?.status === 'READY' ? data.qrDataUrl || '' : '');
   }, [data]);
 
   useEffect(() => {
@@ -408,6 +397,8 @@ export const InvoicePaymentCheckoutPage: React.FC = () => {
                   </a>
                 </div>
               </div>
+            ) : data.paymentDetails?.status !== 'READY' ? (
+              <div role="alert" className="p-4 text-amber-800">Payment instructions are awaiting administrator confirmation.</div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
                 {/* QR Image */}
@@ -442,7 +433,7 @@ export const InvoicePaymentCheckoutPage: React.FC = () => {
 
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
                     <span className="text-[11px] text-slate-500 font-medium">Beneficiary Account Name</span>
-                    <div className="font-bold text-slate-900 text-xs sm:text-sm mt-0.5">{data.accountName || 'ALSM TECHNOLOGY SOLUTIONS'}</div>
+                    <div className="font-bold text-slate-900 text-xs sm:text-sm mt-0.5">{data.accountName || ''}</div>
                   </div>
 
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
