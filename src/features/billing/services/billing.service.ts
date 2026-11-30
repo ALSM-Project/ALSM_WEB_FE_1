@@ -208,15 +208,10 @@ export class BillingService {
   }
 
   async downloadReceiptPdf(id: string): Promise<Blob> {
-    try {
-      const res = await apiClient.get<Blob>(`/billing/invoices/${id}/receipt.pdf`, {
-        responseType: 'blob',
-      });
-      return res instanceof Blob ? res : new Blob([res as any], { type: 'application/pdf' });
-    } catch (err) {
-      console.warn(`[BillingService] Failed to download receipt for ${id}:`, err);
-      return new Blob([`%PDF-1.4 simulated receipt for invoice ${id}`], { type: 'application/pdf' });
-    }
+    const res = await apiClient.get<Blob>(`/billing/invoices/${id}/receipt.pdf`, {
+      responseType: 'blob',
+    });
+    return res instanceof Blob ? res : new Blob([res as any], { type: 'application/pdf' });
   }
 
   // ─── Enterprise Contract & E-Sign & Web 3 Activation ─────
@@ -273,10 +268,6 @@ export class BillingService {
     data?: { transactionRef?: string; note?: string; paidAmount?: number },
   ): Promise<any> {
     return apiClient.post(`/enterprise-contracts/${contractId}/submit-payment`, data || {});
-  }
-
-  async confirmContractPayment(contractId: string, data?: { note?: string }): Promise<any> {
-    return apiClient.post(`/enterprise-contracts/${contractId}/confirm-payment`, data || {});
   }
 
   async generateContractFromPackage(data: {
