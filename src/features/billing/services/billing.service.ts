@@ -153,15 +153,15 @@ export class BillingService {
           paidAt: inv.paidAt || null,
           organizationName: inv.organizationName,
           customerEmail: inv.customerEmail,
-          subtotal: inv.subtotal || inv.subtotalVnd || (amount * 0.9),
-          tax: inv.tax || inv.taxAmountVnd || (amount * 0.1),
+          subtotal: inv.subtotalVnd ?? inv.subtotal,
+          tax: inv.taxAmountVnd ?? inv.tax,
           items,
           downloadUrl: inv.downloadUrl || `/api/v1/billing/invoices/${inv.id || inv._id}/receipt.pdf`,
         };
       });
     } catch (err) {
       console.error('[BillingService] API GET /billing/invoices failed:', err);
-      return [];
+      throw err;
     }
   }
 
@@ -200,8 +200,8 @@ export class BillingService {
       paidAt: inv.paidAt || null,
       organizationName: inv.organizationName,
       customerEmail: inv.customerEmail,
-      subtotal: inv.subtotal || inv.subtotalVnd || (amount * 0.9),
-      tax: inv.tax || inv.taxAmountVnd || (amount * 0.1),
+      subtotal: inv.subtotalVnd ?? inv.subtotal,
+      tax: inv.taxAmountVnd ?? inv.tax,
       items,
       downloadUrl: inv.downloadUrl || `/api/v1/billing/invoices/${inv.id || inv._id}/receipt.pdf`,
     };
