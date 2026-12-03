@@ -1,3 +1,4 @@
+
 name: Frontend CI Pipeline
 
 on:
@@ -8,6 +9,7 @@ on:
       - 'fix/**'
       - 'chore/**'
       - 'refactor/**'
+
   pull_request:
     branches:
       - develop
@@ -41,12 +43,17 @@ jobs:
         run: npm run lint
 
       - name: Run Automated Tests
-      
+        run: npm run test
+
+      - name: Build Frontend
+        run: npm run build
+
   publish_release:
     name: Publish verified User Portal source release
     needs: validate
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
     runs-on: ubuntu-latest
+
     permissions:
       contents: write
 
@@ -112,8 +119,3 @@ jobs:
             --title "ALSM User Portal $CI_SHA" \
             --notes "Verified source release. CI: $CI_URL. No AWS Production deployment." \
             --latest=false
-
-        run: npm run test
-
-      - name: Build Frontend
-        run: npm run build
