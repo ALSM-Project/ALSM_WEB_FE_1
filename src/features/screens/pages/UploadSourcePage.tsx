@@ -297,20 +297,26 @@ export const UploadSourcePage: React.FC = () => {
         setUploadProgress(0);
         try {
           const result = await conversionService.uploadSource(projectId, [file], setUploadProgress);
-          const uploaded = result.files[0];
-          const screen = result.screens[0];
-          const newFile: SourceFile = {
-            id: `file-${Date.now()}-${Math.random()}`,
-            fileName: uploaded?.name ?? file.name,
-            sizeKb: Math.round((uploaded?.sizeBytes ?? file.size) / 1024),
-            uploadedAt: 'Just now',
-            // Real status from the backend (e.g. already COMPLETED if this screen name
-            // matches a prior successful conversion) rather than always assuming 'Ready'.
-            status: screen?.status ?? 'Ready',
-            inputReference: result.inputReference,
-            screenId: screen?.id,
-          };
-          setScreenFiles((prev) => [newFile, ...prev]);
+          const newFiles: SourceFile[] = (result.screens.length > 0
+            ? result.screens.map((screen) => ({
+                id: screen.id || `file-${Date.now()}-${Math.random()}`,
+                fileName: screen.name,
+                sizeKb: (screen as any).sizeKb ?? Math.round((result.files[0]?.sizeBytes ?? file.size) / 1024),
+                uploadedAt: 'Just now',
+                status: screen.status ?? 'Ready',
+                inputReference: result.inputReference,
+                screenId: screen.id,
+              }))
+            : [{
+                id: `file-${Date.now()}-${Math.random()}`,
+                fileName: result.files[0]?.name ?? file.name,
+                sizeKb: Math.round((result.files[0]?.sizeBytes ?? file.size) / 1024),
+                uploadedAt: 'Just now',
+                status: 'Ready',
+                inputReference: result.inputReference,
+                screenId: undefined,
+              }]);
+          setScreenFiles((prev) => [...newFiles, ...prev]);
         } catch (err) {
           console.error('Failed to upload source file', file.name, err);
           setUploadError(err instanceof Error ? err.message : 'Failed to upload this file.');
@@ -454,11 +460,7 @@ export const UploadSourcePage: React.FC = () => {
           if (target?.closest?.('button')) {
             return;
           }
-          if (isProgramProject) {
-            void handleOpenFolderPicker();
-          } else {
-            document.getElementById('file-upload')?.click();
-          }
+          document.getElementById('file-upload')?.click();
         }}
         onDragOver={(e) => e.preventDefault()}
         onDrop={handleFileDrop}
@@ -492,7 +494,7 @@ export const UploadSourcePage: React.FC = () => {
         <div className="mt-4">
           <span className="text-base font-bold text-slate-900 block group-hover:text-brand-600 transition-colors">
             {isProgramProject
-              ? 'Click to select COBOL Project Folder or drag & drop directory'
+              ? 'Click to select COBOL source files, folder, or ZIP archive (or drag & drop)'
               : 'Click to select screen map files, folder, or ZIP archive (or drag & drop)'}
           </span>
           <div className="flex flex-wrap items-center justify-center gap-3 mt-3">

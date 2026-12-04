@@ -20,11 +20,15 @@ interface BackendErrorLog {
 }
 
 interface BackendListResponse {
-  items: BackendErrorLog[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
+  data?: BackendErrorLog[];
+  items?: BackendErrorLog[];
+  limit?: number;
+  pagination?: {
+    nextCursor: string | null;
+    previousCursor: string | null;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
 }
 
 function toDiagnosticLog(item: BackendErrorLog): DiagnosticLog {
@@ -63,7 +67,9 @@ export class DiagnosticsService {
     const response = await apiClient.get<BackendListResponse | BackendErrorLog[]>(
       `/projects/${projectId}/error-logs`
     );
-    const rawItems: BackendErrorLog[] = Array.isArray(response) ? response : (response?.items ?? []);
+    const rawItems: BackendErrorLog[] = Array.isArray(response)
+      ? response
+      : (response?.data ?? response?.items ?? []);
     return rawItems.map(toDiagnosticLog);
   }
 
