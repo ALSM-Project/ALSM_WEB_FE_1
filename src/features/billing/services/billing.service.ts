@@ -217,22 +217,23 @@ export class BillingService {
     tab?: string;
     search?: string;
     serviceMode?: string;
-    page?: number;
+    cursor?: string;
     limit?: number;
   }): Promise<{
     items: any[];
     pagination?: {
-      total: number;
-      totalPages: number;
-      page: number;
-      limit: number;
+      nextCursor: string | null;
+      previousCursor: string | null;
+      hasNextPage: boolean;
+      hasPreviousPage: boolean;
+      limit?: number;
     };
   }> {
     const searchParams = new URLSearchParams();
     if (params?.tab) searchParams.set('tab', params.tab);
     if (params?.search) searchParams.set('search', params.search);
     if (params?.serviceMode) searchParams.set('serviceMode', params.serviceMode);
-    if (params?.page) searchParams.set('page', params.page.toString());
+    if (params?.cursor) searchParams.set('cursor', params.cursor);
     if (params?.limit) searchParams.set('limit', params.limit.toString());
     const query = searchParams.toString();
     const endpoint = `/enterprise-contracts${query ? `?${query}` : ''}`;

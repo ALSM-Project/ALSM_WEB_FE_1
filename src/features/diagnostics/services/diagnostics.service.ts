@@ -22,10 +22,16 @@ interface BackendErrorLog {
 interface BackendListResponse {
   data?: BackendErrorLog[];
   items?: BackendErrorLog[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
+  limit?: number;
+  pagination?: {
+    nextCursor: string | null;
+    previousCursor: string | null;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
+  total?: number;
+  page?: number;
+  totalPages?: number;
 }
 
 function getAiRemediation(programName: string, lineNumber: number, reason: string): { offending: string; patch: string; explanation: string } {
@@ -132,10 +138,9 @@ export class DiagnosticsService {
     const response = await apiClient.get<BackendListResponse | BackendErrorLog[]>(
       `/projects/${projectId}/error-logs`
     );
-    const anyResp = response as any;
     const rawItems: BackendErrorLog[] = Array.isArray(response)
       ? response
-      : (anyResp?.data ?? anyResp?.items ?? []);
+      : (response?.data ?? response?.items ?? []);
     return rawItems.map(toDiagnosticLog);
   }
 
