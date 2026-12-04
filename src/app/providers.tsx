@@ -2,15 +2,25 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { authService } from '@/features/auth/services/auth.service';
 import { apiClient } from '@/services/api/apiClient';
 import { tokenStore } from '@/services/api/tokenStore';
-import type { AuthState, LoginCredentials, RegisterData, RegisterResponse, User } from '@/features/auth/types/auth';
+import { approvedCallback, fragmentHandoff, preferredOrigin } from './handoffUrl';
+import {
+  isMfaChallenge,
+  type AuthState,
+  type LoginCredentials,
+  type LoginResult,
+  type RegisterData,
+  type RegisterResponse,
+  type User,
+} from '@/features/auth/types/auth';
 
 interface AuthContextType extends AuthState {
   token?: string | null;
-  login: (credentials: LoginCredentials) => Promise<User | null>;
+  login: (credentials: LoginCredentials) => Promise<LoginResult>;
+  verifyMfaLogin: (mfaToken: string, code: string) => Promise<User | null>;
   register: (data: RegisterData) => Promise<RegisterResponse>;
   verifyEmail: (email: string, code: string) => Promise<User | null>;
   resendVerification: (email: string) => Promise<void>;
-  loginWithGoogle: (idToken: string) => Promise<User | null>;
+  loginWithGoogle: (idToken: string) => Promise<LoginResult>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<User | null>;
 }
@@ -31,6 +41,7 @@ export function isUserStaffOrAdmin(u: User | null | undefined): boolean {
     'ADMIN',
     'SYSTEM_ADMIN',
     'TEAM_LEAD',
+    'STAFF',
     'CONVERSION_STAFF',
     'SALES_MANAGER',
     'INTERNAL_SALES',
@@ -60,77 +71,22 @@ export function isUserPartner(u: User | null | undefined): boolean {
   return partnerRoles.includes(role) || roles.some((r) => partnerRoles.includes(r));
 }
 
-/**
- * Determine target portal URL for token handoff.
- * Supports:
- * 1. returnTo query param (e.g. from Web 3 http://localhost:3003/auth/callback)
- * 2. PARTNER role default -> Web 3 (VITE_WEB3_PORTAL_URL || http://localhost:3003/auth/callback)
- * 3. Staff/Admin roles -> Web 2 Staff Portal (VITE_STAFF_PORTAL_URL || http://localhost:3002/auth/callback)
- */
-export function getTargetHandoffUrl(u: User | null | undefined): string | null {
-  if (!u) return null;
-
-  // 1. Check if returnTo query parameter is in URL
-  if (typeof window !== "undefined" && window.location) {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const returnTo = params.get("returnTo");
-      if (returnTo && (returnTo.startsWith("http://") || returnTo.startsWith("https://"))) {
-        // If returnTo points to Web 3 (Partner Portal), ONLY redirect if user is legitimately a partner with Web 3 access
-        if (returnTo.includes('3003') || returnTo.includes('web3')) {
-          if (isUserPartner(u) || u.hasWeb3Access) {
-            return returnTo;
-          }
-          // Standard customer or staff without Web 3 access must NOT be bounced to Web 3!
-          return null;
-        }
-
-        // If returnTo points to Web 2 (Staff Portal), ONLY redirect if user is staff/admin
-        if (returnTo.includes('3002') || returnTo.includes('staff')) {
-          if (isUserStaffOrAdmin(u)) {
-            return returnTo;
-          }
-          return null;
-        }
-
-        return returnTo;
-      }
-    } catch {
-      // Ignore if URLSearchParams is unavailable
-    }
-  }
-
-  // 2. Internal staff / admin -> redirect to Web 2 (Staff Portal takes absolute priority for internal staff)
-  if (isUserStaffOrAdmin(u)) {
-    const staffUrl = import.meta.env.VITE_STAFF_PORTAL_URL || "http://localhost:3002";
-    return `${staffUrl}/auth/callback`;
-  }
-
-  // 3. PARTNER role or has Web 3 access -> redirect to Web 3
-  if (isUserPartner(u) || u.hasWeb3Access) {
-    const web3Url = import.meta.env.VITE_WEB3_PORTAL_URL || "http://localhost:3003";
-    return `${web3Url}/auth/callback`;
-  }
-
+export function getTargetHandoffUrl(user: User | null | undefined): string | null {
+  if (!user) return null;
+  const staff = isUserStaffOrAdmin(user);
+  const partner = isUserPartner(user) || user.hasWeb3Access;
+  const returnTo = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('returnTo');
+  const requested = approvedCallback(returnTo);
+  if (requested) return (requested.portal === 'staff' ? staff : partner) ? requested.url.href : null;
+  if (staff) return new URL('/auth/callback', preferredOrigin('staff')).href;
+  if (partner) return new URL('/auth/callback', preferredOrigin('workspace')).href;
   return null;
 }
 
-/**
- * Redirect user from FE1 to target portal (FE2 or FE3) with token handoff.
- * Clears FE1 tokens so that on any back-navigation FE1 won't loop.
- * For Web 3, passes tokens in URL hash fragment so secrets never enter query strings or server logs.
- */
-export async function redirectUserToPortal(targetUrl?: string | null): Promise<void> {
-  const staffUrl = import.meta.env.VITE_STAFF_PORTAL_URL || "http://localhost:3002";
-  const target = targetUrl || `${staffUrl}/auth/callback`;
-  await tokenStore.handoff(({ accessToken, refreshToken }) => {
-    if (target.includes('3003') || target.includes('web3')) {
-      window.location.href = `${target}#access_token=${encodeURIComponent(accessToken)}&refresh_token=${encodeURIComponent(refreshToken)}`;
-    } else {
-      const separator = target.includes("?") ? "&" : "?";
-      window.location.href = `${target}${separator}access_token=${encodeURIComponent(accessToken)}&refresh_token=${encodeURIComponent(refreshToken)}`;
-    }
-  });
+export async function redirectUserToPortal(targetUrl: string): Promise<void> {
+  const target = approvedCallback(targetUrl);
+  if (!target) return;
+  await tokenStore.handoff((tokens) => window.location.assign(fragmentHandoff(target.url, tokens)));
 }
 
 const redirectAdminToStaffPortal = redirectUserToPortal;
@@ -193,10 +149,26 @@ export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  const handleLogin = useCallback(async (credentials: LoginCredentials): Promise<User | null> => {
-    const loggedInUser = await authService.login(credentials);
+  const handleLogin = useCallback(async (credentials: LoginCredentials): Promise<LoginResult> => {
+    const result = await authService.login(credentials);
+    if (isMfaChallenge(result)) {
+      return result;
+    }
 
     // Internal Staff / Sales / Admin users: redirect to FE2 Staff Portal.
+    const targetHandoff = getTargetHandoffUrl(result);
+    if (targetHandoff) {
+      await redirectAdminToStaffPortal(targetHandoff);
+      return result;
+    }
+
+    setUser(result);
+    return result;
+  }, []);
+
+  const handleVerifyMfaLogin = useCallback(async (mfaToken: string, code: string): Promise<User | null> => {
+    const loggedInUser = await authService.verifyMfaLogin(mfaToken, code);
+
     const targetHandoff = getTargetHandoffUrl(loggedInUser);
     if (targetHandoff) {
       await redirectAdminToStaffPortal(targetHandoff);
@@ -226,17 +198,20 @@ export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children
     await authService.resendVerification(email);
   }, []);
 
-  const handleLoginWithGoogle = useCallback(async (idToken: string): Promise<User | null> => {
-    const loggedInUser = await authService.loginWithGoogle(idToken);
-
-    const targetHandoff = getTargetHandoffUrl(loggedInUser);
-    if (targetHandoff) {
-      await redirectUserToPortal(targetHandoff);
-      return loggedInUser;
+  const handleLoginWithGoogle = useCallback(async (idToken: string): Promise<LoginResult> => {
+    const result = await authService.loginWithGoogle(idToken);
+    if (isMfaChallenge(result)) {
+      return result;
     }
 
-    setUser(loggedInUser);
-    return loggedInUser;
+    const targetHandoff = getTargetHandoffUrl(result);
+    if (targetHandoff) {
+      await redirectUserToPortal(targetHandoff);
+      return result;
+    }
+
+    setUser(result);
+    return result;
   }, []);
 
   const handleLogout = useCallback(async () => {
@@ -280,6 +255,7 @@ export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children
         error: null,
         token: tokenStore.getAccessToken(),
         login: handleLogin,
+        verifyMfaLogin: handleVerifyMfaLogin,
         register: handleRegister,
         verifyEmail: handleVerifyEmail,
         resendVerification: handleResendVerification,

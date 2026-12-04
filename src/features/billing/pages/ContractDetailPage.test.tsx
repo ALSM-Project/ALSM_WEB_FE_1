@@ -10,7 +10,6 @@ vi.mock('../services/billing.service', () => ({
     signCustomerContract: vi.fn(),
     submitContractPayment: vi.fn(),
     confirmContractPayment: vi.fn(),
-    simulateContractPayment: vi.fn(),
     downloadContractPdf: vi.fn(),
   },
 }));
@@ -125,6 +124,17 @@ const mockSignedContract = {
 describe('ContractDetailPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('does not invent bank details or a QR when the server has no approved receiving account', async () => {
+    vi.mocked(billingService.getContractDetail).mockResolvedValue({ ...mockSignedContract, qrPayment: null });
+    render(
+      <MemoryRouter initialEntries={['/contracts/ctr-001']}>
+        <Routes><Route path="/contracts/:contractId" element={<ContractDetailPage />} /></Routes>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('Awaiting administrator confirmation')).toBeInTheDocument();
+    expect(screen.queryByAltText('Bank Transfer QR Code')).not.toBeInTheDocument();
   });
 
   it('renders contract number, title, status badges, and action buttons', async () => {

@@ -18,6 +18,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Button } from '@/shared/ui/Button';
+import { toast } from '@/shared/ui';
+import { documentError } from '@/shared/utils/documentBlob';
 import { billingService } from '@/features/billing/services/billing.service';
 import { env } from '@/shared/constants/env';
 
@@ -372,10 +374,13 @@ export const CustomerContractsPage: React.FC = () => {
     }
   };
 
-  const handleDownloadPdf = (contractId: string) => {
-    const apiBase = env.apiBaseUrl.replace(/\/+$/, '');
-    const pdfUrl = `${apiBase}/api/v1/enterprise-contracts/${contractId}/pdf`;
-    window.open(pdfUrl, '_blank');
+  const handleDownloadPdf = async (contractId: string) => {
+    const contract = contracts.find((item) => item.id === contractId);
+    try {
+      await billingService.downloadContractPdf(contractId, contract?.contractNumber || contractId);
+    } catch (error) {
+      toast.error(documentError(error));
+    }
   };
 
   const tabs: { key: ContractTab; label: string; count?: number }[] = [
@@ -455,21 +460,21 @@ export const CustomerContractsPage: React.FC = () => {
           <div>
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Web 3 Access</span>
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-[#EEF1F6] text-[#244A70] border border-[#DCE3EC] flex items-center justify-center">
                 <ShieldCheck className="w-4 h-4" />
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-emerald-600">{stats.active + stats.completed}</span>
-              <span className="text-xs text-emerald-700 font-medium">provisioned</span>
+              <span className="text-2xl font-bold text-[#14263F]">{stats.active + stats.completed}</span>
+              <span className="text-xs text-[#244A70] font-medium">provisioned</span>
             </div>
           </div>
           {(stats.active + stats.completed > 0) && (
             <a
-              href="http://localhost:3003"
+              href={env.web3PortalUrl}
               target="_blank"
               rel="noreferrer"
-              className="mt-3 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors"
+              className="mt-3 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#244A70] hover:bg-[#1B3856] text-white text-xs font-semibold shadow-xs transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>Open Web 3 Portal</span>
@@ -712,10 +717,10 @@ export const CustomerContractsPage: React.FC = () => {
 
                           {contract.status === 'Active' && (
                             <a
-                              href="http://localhost:3003"
+                              href={env.web3PortalUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-xs text-emerald-600 hover:text-emerald-700 font-semibold flex items-center gap-1 cursor-pointer"
+                              className="text-xs text-[#244A70] hover:text-[#1B3856] font-semibold flex items-center gap-1 cursor-pointer"
                             >
                               <ExternalLink className="w-3 h-3" />
                               <span>Launch Web 3</span>

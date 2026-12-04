@@ -1,5 +1,5 @@
 import { apiClient } from '@/services/api/apiClient';
-import { env } from '@/shared/constants/env';
+import { contractPdf, saveDocument } from '@/shared/utils/documentBlob';
 import {
   mockCurrentSubscription,
   mockQRDetails,
@@ -33,29 +33,22 @@ export class BillingService {
     if (import.meta.env.VITEST) {
       return mockSubscriptionPlans;
     }
-    try {
-      const plans = await apiClient.get<SubscriptionPlan[]>('/billing/plans');
-      if (plans && Array.isArray(plans) && plans.length > 0) {
-        return plans;
-      }
-      return mockSubscriptionPlans;
-    } catch (err) {
-      console.warn('[BillingService] API GET /billing/plans failed, using fallback mock data:', err);
-      return mockSubscriptionPlans;
-    }
+    const plans = await apiClient.get<SubscriptionPlan[]>('/billing/plans');
+    return Array.isArray(plans) ? plans : [];
   }
 
 
   // ─── Subscription ────────────────────────────────────────
 
   async getCurrentSubscription(): Promise<Subscription | LegacySubscription | null> {
+    if (import.meta.env.VITEST) {
+      return mockCurrentSubscription;
+    }
     try {
       const sub = await apiClient.get<Subscription | null>('/billing/subscription');
-      if (sub) return sub;
-      return mockCurrentSubscription;
-    } catch (err) {
-      console.warn('[BillingService] API GET /billing/subscription failed, using fallback mock data:', err);
-      return mockCurrentSubscription;
+      return sub || null;
+    } catch {
+      return null;
     }
   }
 
@@ -160,15 +153,15 @@ export class BillingService {
           paidAt: inv.paidAt || null,
           organizationName: inv.organizationName,
           customerEmail: inv.customerEmail,
-          subtotal: inv.subtotal || inv.subtotalVnd || (amount * 0.9),
-          tax: inv.tax || inv.taxAmountVnd || (amount * 0.1),
+          subtotal: inv.subtotalVnd ?? inv.subtotal,
+          tax: inv.taxAmountVnd ?? inv.tax,
           items,
           downloadUrl: inv.downloadUrl || `/api/v1/billing/invoices/${inv.id || inv._id}/receipt.pdf`,
         };
       });
     } catch (err) {
       console.error('[BillingService] API GET /billing/invoices failed:', err);
-      return [];
+      throw err;
     }
   }
 
@@ -207,23 +200,15 @@ export class BillingService {
       paidAt: inv.paidAt || null,
       organizationName: inv.organizationName,
       customerEmail: inv.customerEmail,
-      subtotal: inv.subtotal || inv.subtotalVnd || (amount * 0.9),
-      tax: inv.tax || inv.taxAmountVnd || (amount * 0.1),
+      subtotal: inv.subtotalVnd ?? inv.subtotal,
+      tax: inv.taxAmountVnd ?? inv.tax,
       items,
       downloadUrl: inv.downloadUrl || `/api/v1/billing/invoices/${inv.id || inv._id}/receipt.pdf`,
     };
   }
 
   async downloadReceiptPdf(id: string): Promise<Blob> {
-    try {
-      const res = await apiClient.get<Blob>(`/billing/invoices/${id}/receipt.pdf`, {
-        responseType: 'blob',
-      });
-      return res instanceof Blob ? res : new Blob([res as any], { type: 'application/pdf' });
-    } catch (err) {
-      console.warn(`[BillingService] Failed to download receipt for ${id}:`, err);
-      return new Blob([`%PDF-1.4 simulated receipt for invoice ${id}`], { type: 'application/pdf' });
-    }
+    return contractPdf(apiClient.get<Blob>(`/billing/invoices/${encodeURIComponent(id)}/receipt.pdf`, { responseType: 'blob' }));
   }
 
   // ─── Enterprise Contract & E-Sign & Web 3 Activation ─────
@@ -301,43 +286,17 @@ export class BillingService {
     return apiClient.post('/enterprise-contracts/generate-from-package', data);
   }
 
-  async simulateContractPayment(contractId: string): Promise<any> {
-    return apiClient.post(`/enterprise-contracts/${contractId}/simulate-payment`, {});
-  }
-
   async downloadContractPdf(contractId: string, contractNumber: string): Promise<void> {
-    const apiBase = env.apiBaseUrl.replace(/\/+$/, '');
-    const url = `${apiBase}/api/v1/enterprise-contracts/${contractId}/pdf?download=true`;
-
-    try {
-      const token = localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
-      const response = await fetch(url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!response.ok) throw new Error('Download failed');
-      const blob = await response.blob();
-      const downloadUrl = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = downloadUrl;
-      a.download = `ALSM-Contract-${contractNumber}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(downloadUrl);
-      document.body.removeChild(a);
-    } catch {
-      window.open(url, '_blank');
-    }
+    const blob = await contractPdf(apiClient.get<Blob>(`/enterprise-contracts/${encodeURIComponent(contractId)}/pdf?download=true`, {
+      responseType: 'blob',
+    }));
+    saveDocument(blob, `ALSM-Contract-${contractNumber}.pdf`);
   }
 
-  async getContractPreviewHtml(contractId: string): Promise<string> {
-    const apiBase = env.apiBaseUrl.replace(/\/+$/, '');
-    const url = `${apiBase}/api/v1/enterprise-contracts/${contractId}/pdf?format=html`;
-    const token = localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
-    const response = await fetch(url, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+  async getContractPreviewBlob(contractId: string): Promise<Blob> {
+    return apiClient.get<Blob>(`/enterprise-contracts/${encodeURIComponent(contractId)}/pdf?format=html`, {
+      responseType: 'blob',
     });
-    if (!response.ok) throw new Error('Failed to load contract preview HTML');
-    return response.text();
   }
 
   // ─── Payment (QR) ────────────────────────────────────────
@@ -358,14 +317,10 @@ export class BillingService {
   // ─── Usage ───────────────────────────────────────────────
 
   async getUsageStats(): Promise<UsageStatistics> {
-    try {
-      const stats = await apiClient.get<UsageStatistics>('/billing/usage');
-      if (stats) return stats;
-      return mockUsageStats as unknown as UsageStatistics;
-    } catch (err) {
-      console.warn('[BillingService] API GET /billing/usage failed, using fallback mock data:', err);
+    if (import.meta.env.VITEST) {
       return mockUsageStats as unknown as UsageStatistics;
     }
+    return apiClient.get<UsageStatistics>('/billing/usage');
   }
 }
 

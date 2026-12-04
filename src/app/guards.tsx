@@ -1,3 +1,4 @@
+import { consumeHandoff, localDestination } from './handoffUrl';
 import { Lock } from 'lucide-react';
 import React from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -57,7 +58,7 @@ if (location.pathname === '/verify-email' && location.hash.includes('invite=')) 
       return <RouteLoading />;
     }
     const returnTo = (location.state as { returnTo?: string })?.returnTo;
-    return <Navigate to={returnTo || ROUTES.DASHBOARD} replace />;
+    return <Navigate to={localDestination(returnTo) ?? ROUTES.DASHBOARD} replace />;
   }
 
   return <Outlet />;
@@ -110,11 +111,7 @@ export const AuthCallbackPage = () => {
   useEffect(() => {
     if (handled.current) return;
     handled.current = true;
-    const hashParams = new URLSearchParams(window.location.hash.slice(1));
-    const searchParams = new URLSearchParams(window.location.search);
-    const accessToken = hashParams.get('access_token') || searchParams.get('access_token');
-    const refreshToken = hashParams.get('refresh_token') || searchParams.get('refresh_token');
-    window.history.replaceState(null, '', '/auth/callback');
+    const { accessToken, refreshToken } = consumeHandoff('/auth/callback');
     if (accessToken && refreshToken) {
       void tokenStore.acceptTokens({ accessToken, refreshToken })
         .then(() => window.location.replace('/dashboard'))
@@ -132,11 +129,9 @@ export const PasswordCallbackPage = () => {
   useEffect(() => {
     if (handled.current) return;
     handled.current = true;
-    const params = new URLSearchParams(window.location.hash.slice(1));
-    const accessToken = params.get('access_token'), refreshToken = params.get('refresh_token');
-    window.history.replaceState(null, '', '/auth/password-callback');
+    const { accessToken, refreshToken, hasPassword } = consumeHandoff('/auth/password-callback');
     if (accessToken && refreshToken) {
-      void tokenStore.acceptTokens({ accessToken, refreshToken, mustChangePassword: true, hasPassword: params.get('has_password') !== 'false' })
+      void tokenStore.acceptTokens({ accessToken, refreshToken, mustChangePassword: true, hasPassword })
         .then(() => window.location.replace('/account/security/password'))
         .catch(() => window.location.replace('/login'));
     } else window.location.replace('/login');

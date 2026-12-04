@@ -64,7 +64,7 @@ export const ContractDocument: React.FC<ContractDocumentProps> = ({ contract, on
     signatoryTitle: 'General Director',
     contactEmail: 'contracts@alsm.io',
     contactPhone: '0819734122',
-    bankAccountInfo: '0899886249 at Military Commercial Joint Stock Bank (MB Bank)',
+    bankAccountInfo: contract.commercialTerms?.bankAccountInfo || 'Awaiting administrator confirmation',
   };
 
   const customer = contract.customer || contract.parties?.customer || {
@@ -113,7 +113,7 @@ export const ContractDocument: React.FC<ContractDocumentProps> = ({ contract, on
   }
 
   const sourceTechVi = contract.scope?.sourceCodeType || 'IBM 3270 BMS / AS400 DSPF screens and COBOL business programs';
-  const targetTechVi = contract.scope?.targetTechnology || 'React 19, TypeScript UI and Spring Boot 3 Java 21 business services';
+  const targetTechVi = contract.scope?.targetTechnology || 'React 19, TypeScript UI and Spring Boot 3 Java 17 business services';
 
   const effectiveDate = contract.effectiveDate ? new Date(contract.effectiveDate) : new Date();
   const year = effectiveDate.getFullYear();
@@ -196,7 +196,7 @@ export const ContractDocument: React.FC<ContractDocumentProps> = ({ contract, on
             <p>Title: {provider.signatoryTitle}</p>
             <p>Phone: {provider.contactPhone || '0819734122'}</p>
             <p>Email: {provider.contactEmail}</p>
-            <p>Bank Account: <strong>{provider.bankAccountInfo || '0899886249 at Military Commercial Joint Stock Bank (MB Bank)'}</strong></p>
+            <p>Bank Account: <strong>{provider.bankAccountInfo || contract.commercialTerms?.bankAccountInfo || 'Awaiting administrator confirmation'}</strong></p>
           </div>
         </div>
 
@@ -257,7 +257,7 @@ export const ContractDocument: React.FC<ContractDocumentProps> = ({ contract, on
           </p>
           <div className="pl-6 space-y-1">
             <p>a) UI source code: Restructured into independent components (React 19, TypeScript), preserving 100% of display properties, data fields, and input validation constraints from source screens.</p>
-            <p>b) Backend business processing code: Converted to standard service architecture (Spring Boot 3 Java 21), preserving business semantics, arithmetic computations, and inherited business rules.</p>
+            <p>b) Backend business processing code: Converted to standard service architecture (Spring Boot 3 Java 17), preserving business semantics, arithmetic computations, and inherited business rules.</p>
             <p>c) AST audit dossier: Grammar and syntax reconciliation reports for each module, confirming logical equivalence between source and target systems.</p>
             <p>d) Technical documentation and operating manual: Architecture diagrams, API specifications, and complete deployment packaging instructions.</p>
           </div>
@@ -294,7 +294,7 @@ export const ContractDocument: React.FC<ContractDocumentProps> = ({ contract, on
             {discountAmount > 0 ? '3.6' : '3.4'}. Payment currency: Vietnamese Dong (VND).
           </p>
           <p>
-            {discountAmount > 0 ? '3.7' : '3.5'}. Payment method: Party B shall pay Party A by bank transfer via QR code or direct wire transfer to Party A's bank account No. {provider.bankAccountInfo || '0899886249 at Military Commercial Joint Stock Bank (MB Bank)'}.
+            {discountAmount > 0 ? '3.7' : '3.5'}. Payment method: Party B shall pay Party A by bank transfer via QR code or direct wire transfer to Party A's bank account No. {provider.bankAccountInfo || contract.commercialTerms?.bankAccountInfo || 'Awaiting administrator confirmation'}.
           </p>
           <p>
             {discountAmount > 0 ? '3.8' : '3.6'}. Payment term: Within seventy-two (72) business hours from full execution of this Contract by both Parties, Party B shall pay 100% of the contract value for Party A to activate service access and provision quotas. Party A is responsible for issuing a lawful electronic invoice to Party B upon receiving full payment.

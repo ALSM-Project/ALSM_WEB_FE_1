@@ -25,14 +25,17 @@ export const InvoicesPage: React.FC = () => {
   const navigate = useNavigate();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const fetchInvoices = async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const data = await billingService.getInvoices({
         status: statusFilter === 'ALL' ? undefined : statusFilter.toUpperCase(),
         search: searchTerm || undefined,
@@ -40,6 +43,8 @@ export const InvoicesPage: React.FC = () => {
       setInvoices(data);
     } catch (err) {
       console.error('Failed to load invoices:', err);
+      setInvoices([]);
+      setLoadError('Unable to load invoices. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -51,6 +56,7 @@ export const InvoicesPage: React.FC = () => {
 
   const handleDownloadPdf = async (invoice: Invoice) => {
     try {
+      setDownloadError(null);
       setDownloadingId(invoice.id);
       const blob = await billingService.downloadReceiptPdf(invoice.id);
       const url = window.URL.createObjectURL(blob);
@@ -64,6 +70,7 @@ export const InvoicesPage: React.FC = () => {
       document.body.removeChild(a);
     } catch (err) {
       console.error('Failed to download invoice receipt:', err);
+      setDownloadError('Unable to download the invoice PDF. Please try again.');
     } finally {
       setDownloadingId(null);
     }
@@ -174,6 +181,8 @@ export const InvoicesPage: React.FC = () => {
 
   return (
     <div className="w-full space-y-6 min-w-0 pb-12">
+      {loadError && <div role="alert" className="rounded border border-red-200 p-3 text-red-700">{loadError}</div>}
+      {downloadError && <div role="alert" className="rounded border border-red-200 p-3 text-red-700">{downloadError}</div>}
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E5EAF0] pb-5">
         <div>
@@ -181,9 +190,6 @@ export const InvoicesPage: React.FC = () => {
             <FileText className="w-7 h-7 text-[#244A70]" />
             Invoices & Billing History
           </h1>
-          <p className="text-sm text-[#6B778C] mt-1">
-            View, audit, and download official enterprise billing receipts and itemized statements.
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -522,13 +528,13 @@ export const InvoicesPage: React.FC = () => {
                 <div className="flex justify-between text-[#6B778C]">
                   <span>Subtotal:</span>
                   <span className="font-semibold text-[#091E42]">
-                    {formatCurrency(selectedInvoice.subtotal || selectedInvoice.amount * 0.9, selectedInvoice.currency)}
+                    {selectedInvoice.subtotal == null ? 'Not recorded' : formatCurrency(selectedInvoice.subtotal, selectedInvoice.currency)}
                   </span>
                 </div>
                 <div className="flex justify-between text-[#6B778C]">
-                  <span>Tax / VAT (10%):</span>
+                  <span>Tax / VAT:</span>
                   <span className="font-semibold text-[#091E42]">
-                    {formatCurrency(selectedInvoice.tax || selectedInvoice.amount * 0.1, selectedInvoice.currency)}
+                    {selectedInvoice.tax == null ? 'Not recorded' : formatCurrency(selectedInvoice.tax, selectedInvoice.currency)}
                   </span>
                 </div>
                 <div className="flex justify-between text-sm font-extrabold text-[#091E42] border-t border-[#E5EAF0] pt-2">
