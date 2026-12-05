@@ -207,4 +207,49 @@ describe('UploadSourcePage - loaded files adapted to project type', () => {
     });
     expect(mocks.uploadSource).not.toHaveBeenCalled();
   });
+
+  it('allows selecting and uploading a .zip file in a COBOL project', async () => {
+    mocks.getScreens.mockResolvedValue([]);
+    mocks.getProjectById.mockResolvedValue({ id: 'proj-acme', name: 'Cobol App', conversionType: 'COBOL_TO_JAVA' });
+    mocks.uploadSource.mockResolvedValueOnce({
+      inputReference: 'cobol-ref-1',
+      files: [
+        { name: 'PROGRAM1.cbl', sizeBytes: 2048 },
+        { name: 'HELPER.cpy', sizeBytes: 1024 },
+      ],
+      screens: [{ id: 'screen-1', name: 'PROGRAM1.cbl', status: 'Ready' }],
+    });
+
+    renderPage();
+    await screen.findByText(/Proceed to Programs List/i);
+
+    const fileInput = document.getElementById('file-upload') as HTMLInputElement;
+    const zipFile = new File(['PK...mockzip'], 'cobol_source.zip', { type: 'application/zip' });
+    fireEvent.change(fileInput, { target: { files: [zipFile] } });
+
+    await waitFor(() => {
+      expect(mocks.uploadSource).toHaveBeenCalledWith('proj-acme', [zipFile], expect.any(Function));
+    });
+
+    expect(await screen.findByText('PROGRAM1.cbl')).toBeInTheDocument();
+  });
+
+  it('triggers file-upload when the drop area is clicked in a COBOL project', async () => {
+    mocks.getScreens.mockResolvedValue([]);
+    mocks.getProjectById.mockResolvedValue({ id: 'proj-acme', name: 'Cobol App', conversionType: 'COBOL_TO_JAVA' });
+
+    renderPage();
+    await screen.findByText(/Proceed to Programs List/i);
+
+    const fileInput = document.getElementById('file-upload') as HTMLInputElement;
+    const folderInput = document.getElementById('folder-upload') as HTMLInputElement;
+    const fileClickSpy = vi.spyOn(fileInput, 'click');
+    const folderClickSpy = vi.spyOn(folderInput, 'click');
+
+    const dropAreaText = screen.getByText(/Click to select COBOL source files, folder, or ZIP archive/i);
+    fireEvent.click(dropAreaText.closest('div')!);
+
+    expect(fileClickSpy).toHaveBeenCalled();
+    expect(folderClickSpy).not.toHaveBeenCalled();
+  });
 });

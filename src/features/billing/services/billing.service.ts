@@ -153,15 +153,15 @@ export class BillingService {
           paidAt: inv.paidAt || null,
           organizationName: inv.organizationName,
           customerEmail: inv.customerEmail,
-          subtotal: inv.subtotal || inv.subtotalVnd || (amount * 0.9),
-          tax: inv.tax || inv.taxAmountVnd || (amount * 0.1),
+          subtotal: inv.subtotalVnd ?? inv.subtotal,
+          tax: inv.taxAmountVnd ?? inv.tax,
           items,
           downloadUrl: inv.downloadUrl || `/api/v1/billing/invoices/${inv.id || inv._id}/receipt.pdf`,
         };
       });
     } catch (err) {
       console.error('[BillingService] API GET /billing/invoices failed:', err);
-      return [];
+      throw err;
     }
   }
 
@@ -200,18 +200,15 @@ export class BillingService {
       paidAt: inv.paidAt || null,
       organizationName: inv.organizationName,
       customerEmail: inv.customerEmail,
-      subtotal: inv.subtotal || inv.subtotalVnd || (amount * 0.9),
-      tax: inv.tax || inv.taxAmountVnd || (amount * 0.1),
+      subtotal: inv.subtotalVnd ?? inv.subtotal,
+      tax: inv.taxAmountVnd ?? inv.tax,
       items,
       downloadUrl: inv.downloadUrl || `/api/v1/billing/invoices/${inv.id || inv._id}/receipt.pdf`,
     };
   }
 
   async downloadReceiptPdf(id: string): Promise<Blob> {
-    const res = await apiClient.get<Blob>(`/billing/invoices/${id}/receipt.pdf`, {
-      responseType: 'blob',
-    });
-    return res instanceof Blob ? res : new Blob([res as any], { type: 'application/pdf' });
+    return contractPdf(apiClient.get<Blob>(`/billing/invoices/${encodeURIComponent(id)}/receipt.pdf`, { responseType: 'blob' }));
   }
 
   // ─── Enterprise Contract & E-Sign & Web 3 Activation ─────
@@ -220,22 +217,23 @@ export class BillingService {
     tab?: string;
     search?: string;
     serviceMode?: string;
-    page?: number;
+    cursor?: string;
     limit?: number;
   }): Promise<{
     items: any[];
     pagination?: {
-      total: number;
-      totalPages: number;
-      page: number;
-      limit: number;
+      nextCursor: string | null;
+      previousCursor: string | null;
+      hasNextPage: boolean;
+      hasPreviousPage: boolean;
+      limit?: number;
     };
   }> {
     const searchParams = new URLSearchParams();
     if (params?.tab) searchParams.set('tab', params.tab);
     if (params?.search) searchParams.set('search', params.search);
     if (params?.serviceMode) searchParams.set('serviceMode', params.serviceMode);
-    if (params?.page) searchParams.set('page', params.page.toString());
+    if (params?.cursor) searchParams.set('cursor', params.cursor);
     if (params?.limit) searchParams.set('limit', params.limit.toString());
     const query = searchParams.toString();
     const endpoint = `/enterprise-contracts${query ? `?${query}` : ''}`;

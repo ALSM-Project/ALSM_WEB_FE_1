@@ -464,6 +464,13 @@ export const UploadSourcePage: React.FC = () => {
 
       
       <div
+        onClick={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target?.closest?.('button')) {
+            return;
+          }
+          document.getElementById('file-upload')?.click();
+        }}
         onDragOver={(e) => e.preventDefault()}
         onDrop={handleFileDrop}
         className="bg-white border-2 border-dashed border-slate-300 rounded-xl p-8 lg:p-12 text-center transition-all group shadow-sm"
@@ -495,8 +502,8 @@ export const UploadSourcePage: React.FC = () => {
         <div className="mt-4">
           <span className="text-base font-bold text-slate-900 block group-hover:text-brand-600 transition-colors">
             {isProgramProject
-              ? 'Upload COBOL Project Folder, Files, or ZIP Archive'
-              : 'Upload BMS/DSPF Screen Maps, Folder, or ZIP Archive'}
+              ? 'Click to select COBOL source files, folder, or ZIP archive (or drag & drop)'
+              : 'Click to select screen map files, folder, or ZIP archive (or drag & drop)'}
           </span>
           <p className="text-xs text-slate-500 mt-1">
             Drag & drop your folder, files, or ZIP archive here, or select using the buttons below

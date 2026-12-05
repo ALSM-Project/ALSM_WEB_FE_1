@@ -63,6 +63,32 @@ describe('InvoicesPage (Web 1)', () => {
     window.URL.revokeObjectURL = vi.fn();
   });
 
+
+  it('shows an actual error and does not save a fake PDF when download fails', async () => {
+    vi.mocked(billingService.downloadReceiptPdf).mockRejectedValue(new Error('HTTP 503'));
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByText('INV-2026-001')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByTitle(/Download Official Receipt PDF/i)[0]);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to download the invoice PDF');
+    expect(window.URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+
+  it.each([0, undefined])('shows stored VAT %s without inferring 10 percent', async (tax) => {
+    vi.mocked(billingService.getInvoices).mockResolvedValue([{...mockInvoicesList[0],currency:'VND',amount:tax===0?100000:110000,subtotal:tax===0?100000:undefined,tax}]);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
+    fireEvent.click(await screen.findByText('INV-2026-001'));
+    const row=(await screen.findByText('Tax / VAT:')).parentElement;
+    if(tax===0) expect(row?.lastElementChild?.textContent).toMatch(/^0(?:\s|₫|$)/);
+    else expect(row).toHaveTextContent('Not recorded');
+  });
+  it('shows an error when the invoice API fails', async () => {
+    vi.mocked(billingService.getInvoices).mockRejectedValue(new Error('HTTP 503'));
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load invoices');
+    expect(screen.queryByText('INV-2026-001')).not.toBeInTheDocument();
+  });
+
   it('renders page header and summary metrics correctly', async () => {
     render(
       <MemoryRouter>

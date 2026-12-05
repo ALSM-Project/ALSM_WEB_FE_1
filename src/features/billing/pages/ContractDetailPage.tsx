@@ -24,7 +24,6 @@ import {
 } from 'lucide-react';
 import { Button, toast } from '@/shared/ui';
 import { billingService } from '../services/billing.service';
-import { generateCleanBankQrDataUrl } from '../../../shared/utils/bank-qr.helper';
 import { documentError } from '@/shared/utils/documentBlob';
 import { ContractPreviewModal } from '../components/ContractPreviewModal';
 import { tokenStore } from '@/services/api/tokenStore';
@@ -214,26 +213,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
       setCleanQrDataUrl('');
       return;
     }
-    const inv = contract.invoice;
-    const ctrNum = contract.contractNumber || '';
-    const defRef = inv?.invoiceNumber || (ctrNum ? `INV-${ctrNum.replace('ALSM-CTR-', '')}` : 'ALSM-PAY');
-    const defAmt = inv?.amountVnd || contract.totalValue || 12100;
-    const qp = contract.qrPayment;
-
-    if (qp?.qrDataUrl && !qp.qrDataUrl.includes('vietqr.io')) {
-      setCleanQrDataUrl(qp.qrDataUrl);
-      return;
-    }
-
-    generateCleanBankQrDataUrl({
-      bankBin: '970422',
-      accountNumber: qp?.accountNumber || '0899886249',
-      accountName: qp?.accountName || 'ALSM TECHNOLOGY SOLUTIONS',
-      amount: qp?.amountVnd || defAmt,
-      message: qp?.referenceCode || defRef,
-    })
-      .then(setCleanQrDataUrl)
-      .catch((err) => console.error('[ContractDetailPage] Failed to generate clean QR:', err));
+    setCleanQrDataUrl(contract.qrPayment?.qrDataUrl || '');
   }, [contract, isCustomerSigned]);
 
   useEffect(() => {
@@ -366,13 +346,13 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
   const invoice = contract.invoice;
   const contractNumber = contract.contractNumber || '';
   const defaultRefCode = invoice?.invoiceNumber || (contractNumber ? `INV-${contractNumber.replace('ALSM-CTR-', '')}` : 'ALSM-PAY');
-  const defaultAmount = invoice?.amountVnd || contract.totalValue || 12100;
+  const defaultAmount = invoice?.amountVnd ?? contract.totalValue;
 
   const qrPayment = contract.qrPayment || {
     qrDataUrl: '',
-    bankName: 'MB Bank (Military Commercial Joint Stock Bank)',
-    accountNumber: '0899886249',
-    accountName: 'ALSM TECHNOLOGY SOLUTIONS',
+    bankName: 'Awaiting administrator confirmation',
+    accountNumber: '',
+    accountName: '',
     referenceCode: defaultRefCode,
     amountVnd: defaultAmount,
     currency: contract.currency || 'VND',
@@ -1178,12 +1158,12 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                       <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
                         <div>
                           <span className="text-[11px] text-slate-500 block">Bank Name</span>
-                          <span className="font-semibold text-slate-800">MB Bank (Military Commercial Joint Stock Bank)</span>
+                          <span className="font-semibold text-slate-800">{qrPayment.bankName}</span>
                         </div>
                         <Button
                           variant="outline"
                           className="h-7 px-2 text-[11px]"
-                          onClick={() => copyToClipboard('MB Bank', 'bank')}
+                          onClick={() => copyToClipboard(qrPayment.bankName, 'bank')}
                         >
                           {copiedKey === 'bank' ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
                         </Button>
@@ -1193,13 +1173,13 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                         <div>
                           <span className="text-[11px] text-slate-500 block">Account Number</span>
                           <span className="font-mono font-bold text-slate-900 text-sm">
-                            {qrPayment?.accountNumber || '0899886249'}
+                            {qrPayment?.accountNumber || ''}
                           </span>
                         </div>
                         <Button
                           variant="outline"
                           className="h-7 px-2 text-[11px]"
-                          onClick={() => copyToClipboard(qrPayment?.accountNumber || '0899886249', 'accNum')}
+                          onClick={() => copyToClipboard(qrPayment?.accountNumber || '', 'accNum')}
                         >
                           {copiedKey === 'accNum' ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
                         </Button>
@@ -1209,13 +1189,13 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                         <div>
                           <span className="text-[11px] text-slate-500 block">Account Holder</span>
                           <span className="font-semibold text-slate-800">
-                            {qrPayment?.accountName || 'ALSM TECHNOLOGY SOLUTIONS'}
+                            {qrPayment?.accountName || ''}
                           </span>
                         </div>
                         <Button
                           variant="outline"
                           className="h-7 px-2 text-[11px]"
-                          onClick={() => copyToClipboard(qrPayment?.accountName || 'ALSM TECHNOLOGY SOLUTIONS', 'accName')}
+                          onClick={() => copyToClipboard(qrPayment?.accountName || '', 'accName')}
                         >
                           {copiedKey === 'accName' ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
                         </Button>
