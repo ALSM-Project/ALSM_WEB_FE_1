@@ -371,22 +371,22 @@ describe('ConvertScreenPage - COBOL program', () => {
     mocks.getConversionResult.mockResolvedValue(javaBundle);
   };
 
-  it('has no Preview tab and opens with the Java target badge', async () => {
+  it('has no Preview tab and renders COBOL Java conversion copy', async () => {
     mockCompleted();
     renderPage();
 
-    expect(await screen.findByText('Target: Java 17 + Spring Boot')).toBeInTheDocument();
+    expect(await screen.findByText(/Compiles COBOL programs into Java classes & methods via tool2java/i)).toBeInTheDocument();
     expect(screen.queryByText(/React TypeScript/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Preview' })).not.toBeInTheDocument();
     expect((await screen.findAllByRole('button', { name: /Edit Method Mapping/i })).length).toBeGreaterThan(0);
   });
 
-  it('shows the Java target badge for a completed COBOL program', async () => {
+  it('shows the COBOL program name for a completed COBOL program', async () => {
     mockCompleted();
     renderPage();
 
-    expect(await screen.findByText('Target: Java 17 + Spring Boot')).toBeInTheDocument();
-    expect(screen.getByText('MODEL01.cbl')).toBeInTheDocument();
+    expect(await screen.findByText('MODEL01.cbl')).toBeInTheDocument();
+    expect(screen.getByText(/Compiles COBOL programs into Java classes & methods via tool2java/i)).toBeInTheDocument();
   });
 
   it('renders cleanly when the server did not provide the COBOL source', async () => {
@@ -395,7 +395,7 @@ describe('ConvertScreenPage - COBOL program', () => {
     mocks.getConversionResult.mockResolvedValue(javaBundle);
     renderPage();
 
-    expect(await screen.findByText('Target: Java 17 + Spring Boot')).toBeInTheDocument();
-    expect(screen.getByText('MODEL01.cbl')).toBeInTheDocument();
+    expect(await screen.findByText('MODEL01.cbl')).toBeInTheDocument();
+    expect(screen.getByText(/Compiles COBOL programs into Java classes & methods via tool2java/i)).toBeInTheDocument();
   });
 });
