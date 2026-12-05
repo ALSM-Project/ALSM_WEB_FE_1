@@ -333,15 +333,25 @@ export const UploadSourcePage: React.FC = () => {
     try {
       const result = await conversionService.uploadSource(projectId, files, setUploadProgress);
       const screenByName = new Map(result.screens.map((s) => [s.name, s]));
-      const newRows: SourceFile[] = result.files.map((f) => ({
-        id: `file-${Date.now()}-${Math.random()}`,
-        fileName: f.name,
-        sizeKb: Math.round(f.sizeBytes / 1024),
-        uploadedAt: 'Just now',
-        status: (screenByName.get(f.name)?.status as any) || 'Ready',
-        inputReference: result.inputReference,
-        screenId: screenByName.get(f.name)?.id,
-      }));
+      const newRows: SourceFile[] = (result.files.length > 0
+        ? result.files.map((f) => ({
+            id: `file-${Date.now()}-${Math.random()}`,
+            fileName: f.name,
+            sizeKb: Math.round(f.sizeBytes / 1024),
+            uploadedAt: 'Just now',
+            status: (screenByName.get(f.name)?.status as any) || 'Ready',
+            inputReference: result.inputReference,
+            screenId: screenByName.get(f.name)?.id,
+          }))
+        : result.screens.map((s) => ({
+            id: s.id,
+            fileName: s.name,
+            sizeKb: (s as any).sizeKb ?? 10,
+            uploadedAt: 'Just now',
+            status: (s.status as any) || 'Ready',
+            inputReference: result.inputReference,
+            screenId: s.id,
+          })));
       if (isProgramProject) {
         setProgramFiles((prev) => [...newRows, ...prev]);
       } else {
@@ -464,13 +474,6 @@ export const UploadSourcePage: React.FC = () => {
 
       
       <div
-        onClick={(e) => {
-          const target = e.target as HTMLElement | null;
-          if (target?.closest?.('button')) {
-            return;
-          }
-          document.getElementById('file-upload')?.click();
-        }}
         onDragOver={(e) => e.preventDefault()}
         onDrop={handleFileDrop}
         className="bg-white border-2 border-dashed border-slate-300 rounded-xl p-8 lg:p-12 text-center transition-all group shadow-sm"

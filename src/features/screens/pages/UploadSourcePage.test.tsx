@@ -234,7 +234,7 @@ describe('UploadSourcePage - loaded files adapted to project type', () => {
     expect(await screen.findByText('PROGRAM1.cbl')).toBeInTheDocument();
   });
 
-  it('triggers file-upload when the drop area is clicked in a COBOL project', async () => {
+  it('triggers file-upload only from the Select Files or ZIP Archive button in a COBOL project', async () => {
     mocks.getScreens.mockResolvedValue([]);
     mocks.getProjectById.mockResolvedValue({ id: 'proj-acme', name: 'Cobol App', conversionType: 'COBOL_TO_JAVA' });
 
@@ -248,7 +248,10 @@ describe('UploadSourcePage - loaded files adapted to project type', () => {
 
     const dropAreaText = screen.getByText(/Click to select COBOL source files, folder, or ZIP archive/i);
     fireEvent.click(dropAreaText.closest('div')!);
+    expect(fileClickSpy).not.toHaveBeenCalled();
+    expect(folderClickSpy).not.toHaveBeenCalled();
 
+    fireEvent.click(screen.getByRole('button', { name: /Select Files or ZIP Archive/i }));
     expect(fileClickSpy).toHaveBeenCalled();
     expect(folderClickSpy).not.toHaveBeenCalled();
   });
