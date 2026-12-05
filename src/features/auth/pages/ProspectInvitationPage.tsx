@@ -104,7 +104,7 @@ export const ProspectInvitationPage: React.FC = () => {
 
         {!loading && invitation && !isLoading && !isAuthenticated && (
           <>
-            <form className="space-y-3" onSubmit={register}>
+            <form noValidate className="space-y-3" onSubmit={register}>
               <Input label="FULL NAME" value={fullName} onChange={(event) => setFullName(event.target.value)} icon={<User className="h-4 w-4 text-slate-400" />} required />
               <Input label="INVITED EMAIL (FOR VERIFICATION)" type="email" value={emailForVerification} readOnly icon={<Mail className="h-4 w-4 text-slate-400" />} required />
               <PasswordInput label="PASSWORD" value={password} onChange={(event) => setPassword(event.target.value)} icon={<Lock className="h-4 w-4 text-slate-400" />} />

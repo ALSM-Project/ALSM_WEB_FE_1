@@ -98,10 +98,7 @@ export const WorkspaceContactPage: React.FC = () => {
   return (
     <div className="w-full space-y-8">
       {/* Section A: Header */}
-      <PageHeader
-        title="Contact & Support"
-        subtitle="Get assistance with your workspace, screen conversion capacity, or enterprise modernization requirements."
-      />
+      <PageHeader title="Contact & Support" />
 
       {/* Conditional: Enterprise Suspension Appeal Banner & Form */}
       {appeal && (
@@ -131,7 +128,7 @@ export const WorkspaceContactPage: React.FC = () => {
               </span>
             </div>
           ) : (
-            <form onSubmit={handleAppealSubmit} className="space-y-3 pt-2">
+            <form noValidate onSubmit={handleAppealSubmit} className="space-y-3 pt-2">
               <textarea
                 value={appealMessage}
                 onChange={(e) => setAppealMessage(e.target.value)}

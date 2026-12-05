@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useNavigation } from '@/hooks/useNavigation';
 import { SidebarItem } from './SidebarItem';
-import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LogOut, X } from 'lucide-react';
 import type { MenuItem } from '@/features/menus/types/menu';
 import { ROUTES } from '@/shared/constants/routes';
 
@@ -12,6 +12,8 @@ interface SidebarProps {
   isCollapsed?: boolean;
   onToggle?: () => void;
   onLogout?: () => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
 interface NavSection {
@@ -23,6 +25,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isCollapsed = false,
   onToggle,
   onLogout,
+  mobileOpen = false,
+  onCloseMobile,
 }) => {
   const { sidebarNav, loading } = useNavigation();
 
@@ -208,9 +212,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return result.filter((s) => s.items.length > 0);
   }, [sidebarNav]);
 
-  const renderSection = (title: string, items: MenuItem[]) => {
+  const renderSection = (title: string, items: MenuItem[], collapsed: boolean) => {
     if (items.length === 0) return null;
-    const showHeader = !isCollapsed && title.trim() !== '' && title !== 'MAIN' && title !== 'TOP';
+    const showHeader = !collapsed && title.trim() !== '' && title !== 'MAIN' && title !== 'TOP';
     return (
       <div key={title || 'top'} className="mb-5 last:mb-0">
         {showHeader && (
@@ -220,23 +224,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
         <div className="space-y-1">
           {items.map((item) => (
-            <SidebarItem key={item.id} item={item} isCollapsed={isCollapsed} />
+            <SidebarItem key={item.id} item={item} isCollapsed={collapsed} />
           ))}
         </div>
       </div>
     );
   };
 
-  return (
+  const renderSidebarBody = (collapsed: boolean, isDrawer = false) => (
     <aside
-      className={`bg-white text-[#0F172A] flex flex-col h-screen sticky top-0 border-r border-[#E2E8F0] z-30 shrink-0 font-heading ${
-        isCollapsed ? 'w-16' : 'w-60'
+      className={`bg-white text-[#0F172A] flex flex-col h-screen sticky top-0 border-r border-[#E2E8F0] z-30 shrink-0 font-heading transition-all duration-200 ${
+        collapsed ? 'w-16' : 'w-60'
       }`}
     >
       {/* Sidebar Top Header Logo */}
       <div
         className={`border-b border-[#E2E8F0] flex items-center box-border h-[var(--app-header-height,64px)] min-h-[var(--app-header-height,64px)] ${
-          isCollapsed ? 'justify-center px-0' : 'justify-between px-5'
+          collapsed ? 'justify-center px-0' : 'justify-between px-5'
         }`}
         style={{
           height: 'var(--app-header-height, 64px)',
@@ -244,7 +248,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           boxSizing: 'border-box',
         }}
       >
-        {!isCollapsed && (
+        {!collapsed && (
           <Link to={ROUTES.DASHBOARD} className="flex items-center flex-1 overflow-visible cursor-pointer" title="Go to Dashboard">
             <img
               src={logo2}
@@ -254,23 +258,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </Link>
         )}
 
-        <button
-          type="button"
-          onClick={onToggle}
-          className="w-8 h-8 flex items-center justify-center rounded-lg
-               text-[#64748B]
-               hover:text-[#2563EB]
-               hover:bg-[#EFF6FF]
-               transition-colors cursor-pointer"
-          title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-          aria-label={isCollapsed ? 'Expand navigation sidebar' : 'Collapse navigation sidebar'}
-        >
-          {isCollapsed ? (
-            <ChevronRight className="w-4 h-4" />
-          ) : (
-            <ChevronLeft className="w-4 h-4" />
-          )}
-        </button>
+        {isDrawer ? (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            className="w-8 h-8 flex items-center justify-center rounded-lg text-[#64748B] hover:text-[#2563EB] hover:bg-[#EFF6FF] transition-colors cursor-pointer"
+            title="Close Menu"
+            aria-label="Close navigation menu"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onToggle}
+            className="w-8 h-8 flex items-center justify-center rounded-lg
+                 text-[#64748B]
+                 hover:text-[#2563EB]
+                 hover:bg-[#EFF6FF]
+                 transition-colors cursor-pointer"
+            title={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+            aria-label={collapsed ? 'Expand navigation sidebar' : 'Collapse navigation sidebar'}
+          >
+            {collapsed ? (
+              <ChevronRight className="w-4 h-4" />
+            ) : (
+              <ChevronLeft className="w-4 h-4" />
+            )}
+          </button>
+        )}
       </div>
 
       {/* Navigation Content Area */}
@@ -278,7 +294,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {loading ? (
           <div className="p-4 text-xs text-[#64748B] text-center">Loading Menu...</div>
         ) : (
-          sections.map((section) => renderSection(section.title, section.items))
+          sections.map((section) => renderSection(section.title, section.items, collapsed))
         )}
       </nav>
 
@@ -288,15 +304,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
           type="button"
           onClick={onLogout}
           className={`w-full h-9 flex items-center rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer ${
-            isCollapsed ? 'justify-center px-0' : 'px-2.5 space-x-2.5'
+            collapsed ? 'justify-center px-0' : 'px-2.5 space-x-2.5'
           }`}
           title="Sign Out"
         >
           <LogOut className="w-4 h-4 shrink-0 text-rose-500" />
-          {!isCollapsed && <span>Sign Out</span>}
+          {!collapsed && <span>Sign Out</span>}
         </button>
       </footer>
     </aside>
+  );
+
+  return (
+    <>
+      <div className="hidden lg:block">
+        {renderSidebarBody(isCollapsed, false)}
+      </div>
+
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
+          <div
+            className="fixed inset-0 bg-[#14263F]/75 backdrop-blur-xs transition-opacity"
+            onClick={onCloseMobile}
+            aria-hidden="true"
+          />
+          <div className="relative flex-1 flex flex-col max-w-[260px] w-full bg-white shadow-xl z-50">
+            {renderSidebarBody(false, true)}
+          </div>
+        </div>
+      )}
+    </>
   );
 };
 

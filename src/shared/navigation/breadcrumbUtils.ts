@@ -74,7 +74,7 @@ export function getBreadcrumbsFromRoute(
       const screenLabel = screenId.includes('.') ? screenId : screenId.toUpperCase();
       const screenBase: BreadcrumbNode[] = [
         ...baseBreadcrumb,
-        { label: screenLabel },
+        { label: screenLabel, path: `/projects/${projectId}/screens/${screenId}/convert` },
       ];
 
       if (!screenAction || screenAction === 'convert') {

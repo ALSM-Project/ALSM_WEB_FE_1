@@ -4,8 +4,17 @@ import AppLayout from '@/shared/layouts/AppLayout';
 import PublicLayout from '@/shared/layouts/PublicLayout';
 import AccountSettingsLayout from '@/shared/layouts/AccountSettingsLayout';
 import { GuestRoute, ProtectedRoute, RoleGuard, PasswordCallbackPage, AuthCallbackPage } from './guards';
+import {
+  AccessDeniedPage,
+  NotFoundPage,
+  ServerErrorPage,
+  ServiceUnavailablePage,
+  SessionExpiredPage,
+} from '@/shared/pages';
+import { ErrorBoundaryFallback } from '@/shared/ui/error';
 
 // Feature Modules
+import { NotificationsPage } from '@/features/notifications/pages/NotificationsPage';
 import { LandingPage, RegisterPage, LoginPage, PasswordRecoveryPage, FaqPage, ContactPage, ResetPasswordPage, VerifyEmailPage, ProspectInvitationPage } from '@/features/auth';
 import { DocsPage, WorkspaceDocsPage } from '@/features/docs';
 
@@ -26,6 +35,7 @@ import {
   DeleteProjectPage,
 } from '@/features/projects';
 import { UploadSourcePage, ScreensListPage } from '@/features/screens';
+import { DataMigrationPage } from '@/features/data-migration/pages/DataMigrationPage';
 import {
   ConvertScreenPage,
   BulkConvertPage,
@@ -64,12 +74,17 @@ import {
 
 
 export const router = createBrowserRouter([
-  { path: '/auth/callback', element: <AuthCallbackPage /> },
-  { path: '/auth/password-callback', element: <PasswordCallbackPage /> },
-  { path: '/prospect-invitation', element: <ProspectInvitationPage /> },
+  { path: '/auth/callback', element: <AuthCallbackPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
+  { path: '/auth/password-callback', element: <PasswordCallbackPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
+  { path: '/prospect-invitation', element: <ProspectInvitationPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
+  { path: '/session-expired', element: <SessionExpiredPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
+  { path: '/500', element: <ServerErrorPage fullPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
+  { path: '/503', element: <ServiceUnavailablePage fullPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
+  { path: '/forbidden', element: <AccessDeniedPage fullPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
   // Public Routes (Header & Layout for all visitors)
   {
     element: <PublicLayout />,
+    errorElement: <ErrorBoundaryFallback fullPage />,
     children: [
       { path: '/', element: <LandingPage /> },
       { path: '/faq', element: <FaqPage /> },
@@ -103,11 +118,13 @@ export const router = createBrowserRouter([
         children: [
           // PoC Workspace Main Entry Points
           { path: '/dashboard', element: <ModernizationDashboardPage /> },
+          { path: '/notifications', element: <NotificationsPage /> },
           { path: '/contracts', element: <CustomerContractsPage /> },
           { path: '/workspace-preview', element: <Web1WorkspacePreview /> },
           { path: '/workspace/docs', element: <WorkspaceDocsPage /> },
 
           { path: '/workspace/contact', element: <MeetingSchedulerPage /> },
+          { path: '/meetings', element: <MeetingSchedulerPage /> },
           { path: '/collaboration/feedback', element: <FeedbackPage /> },
           { path: '/projects', element: <ProjectsListPage /> },
           { path: '/projects/:projectId', element: <ProjectOverviewPage /> },
@@ -178,6 +195,7 @@ export const router = createBrowserRouter([
           { path: '/projects/:projectId/screens/:screenId/mapping', element: <FieldMappingPage /> },
           { path: '/projects/:projectId/screens/:screenId/method-mapping', element: <MethodMappingPage /> },
           { path: '/projects/:projectId/screens/:screenId/review', element: <ReviewFindingsPage /> },
+          { path: '/projects/:projectId/data-migration', element: <DataMigrationPage /> },
           { path: '/projects/:projectId/export', element: <ExportCodePage /> },
           { path: '/projects/:projectId/diagnostics', element: <DiagnosticsPage /> },
           { path: '/projects/:projectId/delete', element: <DeleteProjectPage /> },
@@ -190,11 +208,12 @@ export const router = createBrowserRouter([
           { path: '/billing/invoices/:invoiceId', element: <InvoicesPage /> },
           { path: '/billing/invoices/:invoiceId/pay', element: <InvoicePaymentCheckoutPage /> },
           { path: '/billing/contracts/:contractId/pay', element: <ContractDetailPage /> },
+          { path: '*', element: <NotFoundPage /> },
         ],
       },
     ],
   },
 
   // Fallback Catch-all
-  { path: '*', element: <Navigate to="/" replace /> },
+  { path: '*', element: <NotFoundPage fullPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
 ]);

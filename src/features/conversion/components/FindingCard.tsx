@@ -66,7 +66,7 @@ function formatCodeLocation(location: CodeLocation | undefined): string {
   return `${file} : Ln ${range}`;
 }
 
-import { Sparkles, LoaderCircle } from 'lucide-react';
+import { Sparkles, LoaderCircle, Columns2 } from 'lucide-react';
 
 export interface FindingCardProps {
   finding: ValidationFinding;
@@ -77,6 +77,7 @@ export interface FindingCardProps {
   onReview: (finding: ValidationFinding, status: HumanReviewTargetStatus) => void;
   onMarkNotApplicable: (finding: ValidationFinding) => void;
   onAcceptAiFix?: (finding: ValidationFinding) => void;
+  onInspectCode?: (finding: ValidationFinding) => void;
 }
 
 export const FindingCard: React.FC<FindingCardProps> = ({
@@ -88,13 +89,14 @@ export const FindingCard: React.FC<FindingCardProps> = ({
   onReview,
   onMarkNotApplicable,
   onAcceptAiFix,
+  onInspectCode,
 }) => {
   const allowedTransitions = ALLOWED_TRANSITIONS[finding.status];
 
   return (
     <article
       onClick={onSelect}
-      className={`rounded-xl border p-5 transition-colors ${
+      className={`min-w-0 rounded-xl border p-4 sm:p-5 transition-colors ${
         isSelected
           ? 'border-brand-400 bg-brand-50/30 ring-1 ring-brand-300/30'
           : 'border-slate-200 bg-white hover:border-slate-300'
@@ -113,25 +115,25 @@ export const FindingCard: React.FC<FindingCardProps> = ({
         </span>
       </div>
 
-      <h3 className="mt-4 text-sm font-bold text-slate-900">{finding.title}</h3>
-      <p className="mt-2 text-sm leading-6 text-slate-600">{finding.explanation}</p>
+      <h3 className="mt-4 text-sm font-bold text-slate-900 break-words">{finding.title}</h3>
+      <p className="mt-2 text-sm leading-6 text-slate-600 break-words">{finding.explanation}</p>
 
       <div className="mt-4 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <span className="block font-bold uppercase tracking-wide text-slate-400">Source</span>
-          <span className="mt-1 block font-mono font-semibold text-slate-700">
+          <span className="mt-1 block font-mono font-semibold text-slate-700 [overflow-wrap:anywhere]">
             {formatCodeLocation(finding.sourceLocation)}
           </span>
         </div>
-        <div>
+        <div className="min-w-0">
           <span className="block font-bold uppercase tracking-wide text-slate-400">Target</span>
-          <span className="mt-1 block font-mono font-semibold text-brand-700">
+          <span className="mt-1 block font-mono font-semibold text-brand-700 [overflow-wrap:anywhere]">
             {formatCodeLocation(finding.targetLocation)}
           </span>
         </div>
       </div>
 
-      <dl className="mt-4 space-y-2 text-xs text-slate-700">
+      <dl className="mt-4 space-y-2 text-xs text-slate-700 break-words">
         {finding.expectedBehavior && (
           <div>
             <dt className="inline font-bold text-slate-900">Expected: </dt>
@@ -185,12 +187,12 @@ export const FindingCard: React.FC<FindingCardProps> = ({
             {isFixing ? (
               <>
                 <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                <span>Applying AI Fix…</span>
+                <span>Reviewing AI Fix…</span>
               </>
             ) : (
               <>
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>AI Quick-Fix</span>
+                <span>AI Suggested Fix</span>
               </>
             )}
           </button>
@@ -212,6 +214,16 @@ export const FindingCard: React.FC<FindingCardProps> = ({
             {ACTION_LABELS[status]}
           </button>
         ))}
+        {onInspectCode && (
+          <button
+            type="button"
+            onClick={() => onInspectCode(finding)}
+            className="ml-auto inline-flex items-center space-x-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+          >
+            <Columns2 className="h-3.5 w-3.5" />
+            <span>Inspect Code</span>
+          </button>
+        )}
       </div>
     </article>
   );

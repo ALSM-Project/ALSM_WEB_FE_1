@@ -441,7 +441,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleExecuteSigning} className="space-y-4 sm:space-y-5 text-sm">
+            <form noValidate onSubmit={handleExecuteSigning} className="space-y-4 sm:space-y-5 text-sm">
               {/* Signer Name & Signer Title */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

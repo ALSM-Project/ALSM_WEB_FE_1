@@ -516,7 +516,7 @@ export const CustomerContractsPage: React.FC = () => {
 
         {/* Search & Mode Filters */}
         <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
-          <form onSubmit={handleSearchSubmit} className="relative w-full sm:w-80">
+          <form noValidate onSubmit={handleSearchSubmit} className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none shrink-0" />
             <input
               type="text"
@@ -601,13 +601,13 @@ export const CustomerContractsPage: React.FC = () => {
             <table className="w-full text-left text-xs sm:text-sm border-collapse">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
-                  <th className="py-3.5 px-4">Contract Number</th>
-                  <th className="py-3.5 px-4">Service & Quota</th>
-                  <th className="py-3.5 px-4">Effective Date</th>
-                  <th className="py-3.5 px-4">Contract Value</th>
-                  <th className="py-3.5 px-4">Contract Status</th>
-                  <th className="py-3.5 px-4">Payment Status</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4 text-left whitespace-nowrap">Contract Number</th>
+                  <th className="py-3 px-4 text-left whitespace-nowrap">Service & Quota</th>
+                  <th className="py-3 px-4 text-left whitespace-nowrap">Effective Date</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Contract Value</th>
+                  <th className="py-3 px-4 text-center whitespace-nowrap">Contract Status</th>
+                  <th className="py-3 px-4 text-center whitespace-nowrap">Payment Status</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -676,7 +676,7 @@ export const CustomerContractsPage: React.FC = () => {
                       </td>
 
                       {/* Contract Value */}
-                      <td className="py-4 px-4 align-top">
+                      <td className="py-3.5 px-4 align-top text-right tabular-nums whitespace-nowrap">
                         <div className="space-y-0.5">
                           <span className="font-bold text-slate-900 block">
                             {formatCurrency(contract.totalValue, contract.currency || 'VND')}
@@ -686,7 +686,7 @@ export const CustomerContractsPage: React.FC = () => {
                       </td>
 
                       {/* Contract Status */}
-                      <td className="py-4 px-4 align-top">{renderContractStatusBadge(contract)}</td>
+                      <td className="py-3.5 px-4 align-top text-center whitespace-nowrap">{renderContractStatusBadge(contract)}</td>
 
                       {/* Payment Status */}
                       <td className="py-4 px-4 align-top">{renderPaymentStatusBadge(contract)}</td>

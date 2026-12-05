@@ -65,9 +65,7 @@ describe('WorkspaceContactPage', () => {
     renderWithProviders();
 
     expect(screen.getByRole('heading', { level: 1, name: /contact & support/i })).toBeInTheDocument();
-    expect(
-      screen.getByText(/get assistance with your workspace, screen conversion capacity, or enterprise modernization requirements/i)
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /contact channels/i })).toBeInTheDocument();
   });
 
   it('renders Section B: Workspace Conversion Capacity metrics from real API', async () => {

@@ -139,7 +139,7 @@ export const DeleteProjectModal: React.FC<DeleteProjectModalProps> = ({
         )}
 
         {/* Confirmation Input Form */}
-        <form onSubmit={handleDelete} className="space-y-4">
+        <form noValidate onSubmit={handleDelete} className="space-y-4">
           <div className="space-y-1.5">
             <label className="block text-[11px] font-bold uppercase tracking-wider text-[#091E42]">
               Type <span className="text-[#D92D20] select-all font-mono">{confirmName || 'project name'}</span> to confirm

@@ -215,7 +215,6 @@ export const OrganizationMembersPage: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         title="Team Members"
-        subtitle="Manage users, access permissions, security statuses, and role assignments within your organisation."
         actions={
           <div className="flex items-center space-x-2">
             <Button variant="secondary" size="sm" onClick={fetchMembers} disabled={loading}>
@@ -441,7 +440,7 @@ export const OrganizationMembersPage: React.FC = () => {
       {/* Invite Member Modal */}
       {isInviteOpen && (
         <Modal isOpen={isInviteOpen} onClose={() => setIsInviteOpen(false)} title="Invite Team Member">
-          <form onSubmit={handleInvite} className="space-y-4">
+          <form noValidate onSubmit={handleInvite} className="space-y-4">
             {inviteError && (
               <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center space-x-2">
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -514,7 +513,7 @@ export const OrganizationMembersPage: React.FC = () => {
       {/* Change Role Modal */}
       {roleEditMember && (
         <Modal isOpen={Boolean(roleEditMember)} onClose={() => setRoleEditMember(null)} title="Reassign Member Role">
-          <form onSubmit={handleUpdateRole} className="space-y-4">
+          <form noValidate onSubmit={handleUpdateRole} className="space-y-4">
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
               <p className="text-xs font-bold text-[#091E42]">{roleEditMember.name}</p>
               <p className="text-[11px] text-[#6B778C]">{roleEditMember.email}</p>
@@ -804,7 +803,6 @@ export const OrganizationTeamsPage: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         title="Internal Teams"
-        subtitle="Coordinate specialized modernization squads, team lead assignments, and project allocations."
         actions={
           <div className="flex items-center space-x-2">
             <Button variant="secondary" size="sm" onClick={fetchData} disabled={loading}>
@@ -999,7 +997,7 @@ export const OrganizationTeamsPage: React.FC = () => {
       {/* Create Team Modal */}
       {isCreateOpen && (
         <Modal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} title="Create Internal Squad">
-          <form onSubmit={handleCreateTeam} className="space-y-4">
+          <form noValidate onSubmit={handleCreateTeam} className="space-y-4">
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[#091E42] block">Squad / Team Name</label>
               <input
@@ -1070,7 +1068,7 @@ export const OrganizationTeamsPage: React.FC = () => {
           onClose={() => setAllocatingTeam(null)}
           title={`Allocate Members — ${allocatingTeam.name}`}
         >
-          <form onSubmit={handleSaveAllocatedMembers} className="space-y-4">
+          <form noValidate onSubmit={handleSaveAllocatedMembers} className="space-y-4">
             <p className="text-xs text-[#6B778C]">
               Select staff members from your organisation to allocate to this modernization squad.
             </p>
@@ -1125,7 +1123,7 @@ export const OrganizationTeamsPage: React.FC = () => {
           onClose={() => setAssigningTeam(null)}
           title={`Assign Project — ${assigningTeam.name}`}
         >
-          <form onSubmit={handleSaveAssignedProject} className="space-y-4">
+          <form noValidate onSubmit={handleSaveAssignedProject} className="space-y-4">
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[#091E42] block">Select Modernization Workspace</label>
               <select
@@ -1501,7 +1499,6 @@ export const OrganizationRolesPage: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         title="Roles & Permissions"
-        subtitle="Configure role-based access control (RBAC), security policies, and granular functional permissions."
         actions={
           <div className="flex items-center space-x-2">
             <Button variant="secondary" size="sm" onClick={fetchRolesData} disabled={loading}>
@@ -1784,7 +1781,7 @@ export const OrganizationRolesPage: React.FC = () => {
       {/* Create Custom Role Modal */}
       {isCreateRoleOpen && (
         <Modal isOpen={isCreateRoleOpen} onClose={() => setIsCreateRoleOpen(false)} title="Create Custom Enterprise Role">
-          <form onSubmit={handleCreateRole} className="space-y-4">
+          <form noValidate onSubmit={handleCreateRole} className="space-y-4">
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[#091E42] block">Role Name</label>
               <input
@@ -1970,16 +1967,10 @@ export const OrganizationAnalyticsPage: React.FC = () => {
                     <span className="text-xs font-bold text-[#091E42]">
                       {data.contractPlanName || 'Enterprise Modernization Agreement'}
                     </span>
-                    <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full border border-emerald-200">
-                      Active MSA
-                    </span>
-                    <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded-full border border-blue-200">
-                      We Convert For You
-                    </span>
+             
+                    
                   </div>
-                  <p className="text-[11px] text-[#42526E] mt-0.5">
-                    Contract #{data.contractNumber} • SLA: {data.slaCommitment || '99.9% Parity AST Warranty'} • Dedicated Lead Engineer Assigned
-                  </p>
+                 
                 </div>
               </div>
               <Link

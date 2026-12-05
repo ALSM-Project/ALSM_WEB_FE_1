@@ -901,7 +901,7 @@ export const CustomerChatWidget: React.FC = () => {
               className="hidden"
               aria-label="Attach image or file"
             />
-            <form
+            <form noValidate
               onSubmit={(e) => {
                 e.preventDefault();
                 void handleSendMessage();

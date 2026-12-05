@@ -880,7 +880,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSignContract} className="space-y-4">
+              <form noValidate onSubmit={handleSignContract} className="space-y-4">
                 <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 flex items-start gap-2.5">
                   <PenTool className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                   <div className="space-y-1">

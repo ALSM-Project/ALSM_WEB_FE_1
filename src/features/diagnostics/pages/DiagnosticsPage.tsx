@@ -327,14 +327,14 @@ export const DiagnosticsPage: React.FC = () => {
       <div className="bg-white border border-[#D9E2EC] rounded-xl overflow-hidden shadow-2xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs font-mono">
-            <thead className="text-[#42526E] font-sans font-semibold text-xs border-b border-[#D9E2EC] bg-[#F7F9FC]">
+            <thead className="text-[#42526E] font-sans font-semibold text-[11px] uppercase tracking-wider border-b border-[#D9E2EC] bg-[#F7F9FC]">
               <tr>
-                <th className="p-3.5 pl-5">Timestamp</th>
-                <th className="p-3.5">Screen Name</th>
-                <th className="p-3.5">Error Code</th>
-                <th className="p-3.5">Severity</th>
-                <th className="p-3.5">Offending Line</th>
-                <th className="p-3.5 pr-5 w-8"></th>
+                <th className="py-3 px-4 text-left whitespace-nowrap">Timestamp</th>
+                <th className="py-3 px-4 text-left whitespace-nowrap">Screen Name</th>
+                <th className="py-3 px-4 text-left whitespace-nowrap">Error Code</th>
+                <th className="py-3 px-4 text-center whitespace-nowrap">Severity</th>
+                <th className="py-3 px-4 text-left whitespace-nowrap">Offending Line</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap w-8"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5EAF0]">
@@ -369,9 +369,9 @@ export const DiagnosticsPage: React.FC = () => {
                           : 'hover:bg-slate-50/80 text-[#42526E]'
                       }`}
                     >
-                      <td className="p-3.5 pl-5 font-sans text-xs text-[#6B778C] whitespace-nowrap">{log.timestamp}</td>
-                      <td className="p-3.5 font-sans text-xs font-bold text-[#091E42] whitespace-nowrap">{log.screenName}</td>
-                      <td className="p-3.5 whitespace-nowrap font-mono text-xs">
+                      <td className="py-3 px-4 align-middle font-sans text-xs text-[#6B778C] tabular-nums whitespace-nowrap">{log.timestamp}</td>
+                      <td className="py-3 px-4 align-middle font-sans text-xs font-bold text-[#091E42] whitespace-nowrap">{log.screenName}</td>
+                      <td className="py-3 px-4 align-middle whitespace-nowrap font-mono text-xs">
                         <span
                           className={
                             log.severity === 'Fatal'
@@ -384,9 +384,9 @@ export const DiagnosticsPage: React.FC = () => {
                           {log.errorCode}
                         </span>
                       </td>
-                      <td className="p-3.5 whitespace-nowrap">
+                      <td className="py-3 px-4 align-middle text-center whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold border whitespace-nowrap ${
                             log.severity === 'Fatal'
                               ? 'bg-rose-50 text-rose-700 border-rose-200'
                               : log.severity === 'Warning'
@@ -397,10 +397,10 @@ export const DiagnosticsPage: React.FC = () => {
                           {log.severity}
                         </span>
                       </td>
-                      <td className="p-3.5 whitespace-nowrap font-mono text-xs text-[#42526E]">
+                      <td className="py-3 px-4 align-middle whitespace-nowrap font-mono text-xs text-[#42526E]">
                         {log.offendingLineDisplay || `Line ${log.lineNumber}`}
                       </td>
-                      <td className="p-3.5 pr-5 text-right whitespace-nowrap">
+                      <td className="py-3 px-4 align-middle text-right whitespace-nowrap">
                         <ChevronRight
                           className={`w-4 h-4 transition-transform ${
                             isSelected
