@@ -111,7 +111,6 @@ export const MeetingSchedulerPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <PageHeader
           title="Meeting Scheduler"
-          subtitle="View meetings scheduled with you by ALSM specialists, inspect agendas, and join via Google Meet."
         />
         <Button
           type="button"

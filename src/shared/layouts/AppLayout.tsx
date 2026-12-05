@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, useNavigate, Link, useLocation } from 'react-router-dom';
-import { Settings, ChevronDown, User, CreditCard, LogOut, BarChart3, FileText, Search } from 'lucide-react';
+import { Settings, ChevronDown, User, CreditCard, LogOut, BarChart3, FileText, Search, Menu } from 'lucide-react';
 import { Breadcrumb } from '@/shared/navigation/Breadcrumb';
 import { Sidebar } from '@/components/Sidebar/Sidebar';
+import { useResponsiveSidebar } from '@/hooks/useResponsiveSidebar';
 import { useAuth } from '@/app/providers';
 import { Web1ThemeProvider, useWeb1Theme } from '@/context/Web1ThemeContext';
 import { ROUTES } from '@/shared/constants/routes';
 import { billingService } from '@/features/billing/services/billing.service';
 import { NotificationsBell } from '@/features/notifications/components/NotificationsBell';
 import { CustomerChatWidget } from '@/features/chat/CustomerChatWidget';
-import { Toaster } from '@/shared/ui/Toast';
+import { ErrorBoundary } from '@/shared/ui/error';
 
 const getInitials = (name?: string) => {
   if (!name) return 'U';
@@ -25,13 +26,20 @@ export const AppLayoutContent: React.FC = () => {
   const { user, logout } = useAuth();
   useWeb1Theme();
   const [profileOpen, setProfileOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const {
+    sidebarCollapsed,
+    toggleSidebar,
+    mobileNavOpen,
+    setMobileNavOpen,
+    closeMobileNav,
+  } = useResponsiveSidebar();
 
   // ─── Enterprise status detection ──────────────────────────
   const [isEnterprise, setIsEnterprise] = useState(false);
   const [isEnterpriseSuspended, setIsEnterpriseSuspended] = useState(false);
 
   useEffect(() => {
+    if (!user || user.mustChangePassword) return;
     let cancelled = false;
     (async () => {
       try {
@@ -67,7 +75,7 @@ export const AppLayoutContent: React.FC = () => {
       }
     })();
     return () => { cancelled = true; };
-  }, [location.pathname]);
+  }, [location.pathname, user?.id, user?.mustChangePassword]);
 
   React.useEffect(() => {
     const match = location.pathname.match(/^\/projects\/([^/]+)/);
@@ -94,24 +102,37 @@ export const AppLayoutContent: React.FC = () => {
       {/* Dynamic Dark Navy Sidebar */}
       <Sidebar
         isCollapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
+        onToggle={toggleSidebar}
         onLogout={handleLogout}
+        mobileOpen={mobileNavOpen}
+        onCloseMobile={closeMobileNav}
       />
 
       {/* Main Container (Header + Content Area, NO FOOTER) */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header matching PoC design */}
         <header
-          className="sticky top-0 z-40 bg-white border-b border-[#E2E8F0] px-6 lg:px-8 flex items-center justify-between shadow-2xs gap-4 box-border h-[var(--app-header-height,64px)] min-h-[var(--app-header-height,64px)]"
+          className="sticky top-0 z-40 bg-white border-b border-[#E2E8F0] px-4 sm:px-6 lg:px-8 flex items-center justify-between shadow-2xs gap-2 sm:gap-4 box-border h-[var(--app-header-height,64px)] min-h-[var(--app-header-height,64px)]"
           style={{
             height: 'var(--app-header-height, 64px)',
             minHeight: 'var(--app-header-height, 64px)',
             boxSizing: 'border-box',
           }}
         >
-          {/* Left: Dynamic Breadcrumb */}
-          <div className="flex items-center space-x-2 shrink-0 min-w-0">
-            <Breadcrumb />
+          {/* Left: Mobile Menu Toggle & Dynamic Breadcrumb */}
+          <div className="flex items-center space-x-2 min-w-0 flex-1 sm:flex-initial">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(!mobileNavOpen)}
+              className="lg:hidden p-1.5 -ml-1 text-[#475569] hover:text-[#244A70] hover:bg-[#F1F5F9] rounded-md transition-colors cursor-pointer shrink-0"
+              aria-label="Open Navigation Menu"
+              aria-expanded={mobileNavOpen}
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="min-w-0 truncate">
+              <Breadcrumb />
+            </div>
           </div>
 
           {/* Center: HorizonX-inspired Prominent Global Search */}
@@ -207,14 +228,7 @@ export const AppLayoutContent: React.FC = () => {
                     <User className="w-4 h-4 text-slate-400" />
                     <span>Account Settings</span>
                   </Link>
-                  <Link
-                    to={ROUTES.BILLING.SUBSCRIPTION}
-                    onClick={() => setProfileOpen(false)}
-                    className="flex items-center space-x-2 px-3.5 py-2 text-[#42526E] hover:bg-[#F7F9FC] font-medium transition-colors"
-                  >
-                    <CreditCard className="w-4 h-4 text-slate-400" />
-                    <span>Subscription</span>
-                  </Link>
+                  
                   <Link
                     to={ROUTES.BILLING.INVOICES}
                     onClick={() => setProfileOpen(false)}
@@ -248,8 +262,10 @@ export const AppLayoutContent: React.FC = () => {
         </header>
 
         {/* Content Area */}
-        <main className="flex-grow p-6 lg:p-8 w-full min-w-0">
-          <Outlet />
+        <main className="flex-grow p-4 sm:p-6 lg:p-8 w-full min-w-0">
+          <ErrorBoundary>
+            <Outlet />
+          </ErrorBoundary>
         </main>
 
         {/* Customer Realtime Chat Widget */}
@@ -262,7 +278,6 @@ export const AppLayoutContent: React.FC = () => {
 export const AppLayout: React.FC = () => (
   <Web1ThemeProvider>
     <AppLayoutContent />
-    <Toaster />
   </Web1ThemeProvider>
 );
 

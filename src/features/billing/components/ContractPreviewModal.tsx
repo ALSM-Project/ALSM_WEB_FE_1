@@ -192,7 +192,16 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
       });
     } catch (err: any) {
       console.error('[ContractPreviewModal] Signing failed:', err);
-      toast.error(err.message || 'Contract digital signing failed. Please verify your information.', {
+      const detailMessages = Array.isArray(err?.details)
+        ? err.details
+            .map((d: any) => (typeof d === 'string' ? d : d?.messageVi || d?.messageEn || d?.message))
+            .filter(Boolean)
+        : [];
+      const errorText =
+        detailMessages.length > 0
+          ? `${err.message} (${detailMessages.join('; ')})`
+          : err.message || 'Contract digital signing failed. Please verify your information.';
+      toast.error(errorText, {
         title: 'Signing Failed',
       });
     } finally {
@@ -441,7 +450,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleExecuteSigning} className="space-y-4 sm:space-y-5 text-sm">
+            <form noValidate onSubmit={handleExecuteSigning} className="space-y-4 sm:space-y-5 text-sm">
               {/* Signer Name & Signer Title */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

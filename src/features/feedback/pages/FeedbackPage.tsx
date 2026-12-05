@@ -157,15 +157,12 @@ export const FeedbackPage: React.FC = () => {
   const activeStar = hoverRating || rating;
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-6 pb-24">
       <div className="w-full bg-white border border-slate-200 rounded-xl p-6 sm:p-8 shadow-xs space-y-6">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
             Feedback &amp; Reviews
           </h1>
-          <p className="mt-1 text-xs sm:text-sm text-slate-600 max-w-[65ch]">
-            Share your experience with the ALSM platform. Your feedback is reviewed directly by our product and support teams.
-          </p>
         </div>
 
         {submitSuccess && (
@@ -189,7 +186,7 @@ export const FeedbackPage: React.FC = () => {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit} className="space-y-6">
           {/* Interactive 1-5 Star Rating */}
           <div className="space-y-2">
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
@@ -327,7 +324,7 @@ export const FeedbackPage: React.FC = () => {
           </div>
 
           {/* Form Actions */}
-          <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-200">
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-200 pr-16">
             <Button
               type="button"
               variant="secondary"

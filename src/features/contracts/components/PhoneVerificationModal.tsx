@@ -108,7 +108,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
     <Modal isOpen={isOpen} onClose={onClose} title="Xác minh số điện thoại người ký" maxWidth="md">
       <div className="space-y-4 p-1">
         {step === 'PHONE' && (
-          <form onSubmit={handleRequestOtp} className="space-y-4">
+          <form noValidate onSubmit={handleRequestOtp} className="space-y-4">
             <div className="flex items-center gap-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
               <Smartphone className="h-5 w-5 shrink-0 text-blue-600" />
               <span>
@@ -154,7 +154,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
         )}
 
         {step === 'OTP' && (
-          <form onSubmit={handleVerifyOtp} className="space-y-4">
+          <form noValidate onSubmit={handleVerifyOtp} className="space-y-4">
             <div className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
               Mã xác thực gồm 6 chữ số đã được gửi tới số{' '}
               <strong className="text-slate-900">{normalizePhone(phone)}</strong>.{' '}

@@ -29,7 +29,6 @@ export function isScreensProject(conversionType?: string | null): boolean {
 export const WORKSPACE_METADATA = {
   PROGRAMS: {
     title: 'Programs Workspace',
-    description: 'Analyze, convert, validate, and inspect legacy COBOL business logic programs.',
     badgeLabel: 'COBOL → Java',
     sourceLabel: 'COBOL',
     targetFramework: 'Java 17 + Spring Boot',
@@ -38,7 +37,6 @@ export const WORKSPACE_METADATA = {
   },
   SCREENS: {
     title: 'Screens Workspace',
-    description: 'Analyze, convert, validate, and inspect legacy BMS/DSPF screen maps.',
     badgeLabel: 'BMS/DSPF → React',
     sourceLabel: 'BMS/DSPF',
     targetFramework: 'React 19 + TypeScript',

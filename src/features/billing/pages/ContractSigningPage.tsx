@@ -383,7 +383,7 @@ export const ContractSigningPage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSign} className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-4">
+              <form noValidate onSubmit={handleSign} className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-4">
                 <h4 className="font-bold text-slate-800 text-sm">Enter authorized representative signing info:</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>

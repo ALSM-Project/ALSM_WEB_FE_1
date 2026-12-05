@@ -268,10 +268,6 @@ export class BillingService {
     return apiClient.post(`/enterprise-contracts/${contractId}/submit-payment`, data || {});
   }
 
-  async confirmContractPayment(contractId: string, data?: { note?: string }): Promise<any> {
-    return apiClient.post(`/enterprise-contracts/${contractId}/confirm-payment`, data || {});
-  }
-
   async generateContractFromPackage(data: {
     serviceMode: 'SELF_SERVICE' | 'WE_CONVERT_FOR_YOU' | 'HYBRID';
     packageTier: 'STARTER' | 'GROWTH' | 'ENTERPRISE' | 'CUSTOM';

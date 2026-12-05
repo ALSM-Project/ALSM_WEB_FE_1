@@ -34,7 +34,7 @@ export const PreferencesPage: React.FC = () => {
       )}
 
       {/* Meaningful 4-Group Responsive Grid Layout */}
-      <form onSubmit={handleSave} className="space-y-6 w-full">
+      <form noValidate onSubmit={handleSave} className="space-y-6 w-full">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
           {/* Group 1: General Preferences */}
           <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5 shadow-xs min-w-0">
@@ -145,7 +145,7 @@ export const PreferencesPage: React.FC = () => {
                     className="w-full h-11 bg-white border border-slate-200 text-slate-900 rounded-lg px-3 text-sm focus:outline-none focus:border-blue-600 focus:ring-[3px] focus:ring-blue-100 transition-all shadow-xs"
                   >
                     <option value="REACT">React 19 (TypeScript)</option>
-                    <option value="JAVA">Java 17 (Spring Boot)</option>
+                    <option value="JAVA">Java  (Spring Boot)</option>
                   </select>
                 </div>
 

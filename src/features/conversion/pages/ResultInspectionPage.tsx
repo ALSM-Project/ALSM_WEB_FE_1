@@ -15,12 +15,12 @@ import {
   ArrowRightLeft,
   Workflow,
   ArrowRight,
-  Code2,
 } from 'lucide-react';
 import { conversionService } from '../services/conversion.service';
 import { projectService } from '@/features/projects/services/project.service';
 import { resolveWorkspace } from '@/features/projects/utils/conversionTypeResolver';
 import { isCobolProjectSync } from '@/shared/utils/projectCache';
+import { getSavedCobolStage, saveCobolStage } from '@/features/screens/utils/cobolStage';
 import type { Project } from '@/features/projects/types/project';
 import type { ConversionJob } from '../services/conversion.service';
 import type { MethodMappingEntry } from '../types/conversion';
@@ -32,11 +32,23 @@ import type { LegacyScreen } from '@/features/screens/types/screen';
 import { ROUTES } from '@/shared/constants/routes';
 import { CodeViewer } from '../components/CodeViewer';
 import { CodeEditor } from '../components/CodeEditor';
+import { CodeComparisonWorkspace } from '../components/CodeComparisonWorkspace';
+import { GeneratedFileSelector } from '../components/GeneratedFileSelector';
 import { Button } from '@/shared/ui/Button';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusBadge } from '@/shared/ui/Badge';
 import { ModernizationWorkflow } from '@/shared/ui/ModernizationWorkflow';
 import { ProgramSwitcher } from '../components/ProgramSwitcher';
+import { VsamDataMigrationCard } from '@/features/data-migration/components/VsamDataMigrationCard';
 import { generateScreenBundle, isDisplayableCodeFile } from '../utils/screenGenerator';
+import {
+  countCodeLines,
+  inferCodeLanguage,
+  pickDefaultGeneratedFileIndex,
+  resolveCobolDivisionBounds,
+  resolveTargetDivisionRange,
+  type DivisionKey,
+} from '../utils/codeComparison';
 
 const JOB_STATUS_LABELS: Record<ConversionJob['status'], string> = {
   QUEUED: 'Queued',
@@ -120,16 +132,23 @@ export const ResultInspectionPage: React.FC = () => {
 
   // COBOL source state
   const [legacySource, setLegacySource] = useState<{ name: string; content: string; linesOfCode: number } | null>(null);
-  const [activeDivision, setActiveDivision] = useState<'ALL' | 'IDENTIFICATION' | 'DATA' | 'PROCEDURE'>('ALL');
+  const [activeDivision, setActiveDivision] = useState<DivisionKey>('ALL');
   const [loadingSource, setLoadingSource] = useState(false);
+
+  const isContractReadOnly = false;
 
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const manualFileSelectedRef = useRef(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editedCode, setEditedCode] = useState('');
   const [isSavingCode, setIsSavingCode] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
   const [saveErrorMsg, setSaveErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    manualFileSelectedRef.current = false;
+  }, [screenId, viewingJobId]);
 
   useEffect(() => {
     setIsEditing(false);
@@ -138,6 +157,7 @@ export const ResultInspectionPage: React.FC = () => {
   }, [selectedFileIndex, screenId]);
 
   const handleStartEdit = () => {
+    if (isContractReadOnly) return;
     setEditedCode(selectedFile?.content ?? '');
     setIsEditing(true);
     setSaveSuccessMsg(null);
@@ -231,6 +251,14 @@ export const ResultInspectionPage: React.FC = () => {
 
   // Fetch real legacy COBOL source
   useEffect(() => {
+    if (!isCobolProgram || !projectId) return;
+    const saved = getSavedCobolStage(projectId);
+    if (!saved || saved === 'ANALYZE') {
+      saveCobolStage(projectId, 'VALIDATE');
+    }
+  }, [isCobolProgram, projectId]);
+
+  useEffect(() => {
     if (isCobolProgram) {
       let cancelled = false;
       setLoadingSource(true);
@@ -278,6 +306,20 @@ export const ResultInspectionPage: React.FC = () => {
 
   const selectedFile = files[selectedFileIndex] ?? files[0] ?? null;
 
+  // Smart default file selection: prioritize the most relevant Java source file over conversion_report.md
+  useEffect(() => {
+    if (!isCobolProgram || files.length === 0 || manualFileSelectedRef.current) return;
+    const preferredIdx = pickDefaultGeneratedFileIndex(files, activeDivision, methodMappings);
+    if (preferredIdx !== selectedFileIndex) {
+      setSelectedFileIndex(preferredIdx);
+    }
+  }, [isCobolProgram, files, activeDivision, methodMappings, selectedFileIndex]);
+
+  const handleManualSelectFile = (index: number) => {
+    manualFileSelectedRef.current = true;
+    setSelectedFileIndex(index);
+  };
+
   const executionDuration = useMemo(() => {
     if (!job?.startedAt || !job?.completedAt) return null;
     const ms = new Date(job.completedAt).getTime() - new Date(job.startedAt).getTime();
@@ -285,7 +327,7 @@ export const ResultInspectionPage: React.FC = () => {
   }, [job]);
 
   const generatedLoc = useMemo(
-    () => (files.length ? files.reduce((sum, f) => sum + f.content.split('\n').length, 0) : screenBundle.linesOfCode),
+    () => (files.length ? files.reduce((sum, f) => sum + countCodeLines(f.content), 0) : screenBundle.linesOfCode),
     [files, screenBundle],
   );
 
@@ -294,41 +336,96 @@ export const ResultInspectionPage: React.FC = () => {
     return getFallbackCobolSource(screenName);
   }, [legacySource, screenName]);
 
-  const cobolLoc = useMemo(() => cobolContent.split('\n').length, [cobolContent]);
+  const cobolLoc = useMemo(() => countCodeLines(cobolContent), [cobolContent]);
 
-  // Division line boundary detection for interactive highlighting
-  const divisionLines = useMemo(() => {
-    const lines = cobolContent.split('\n');
-    let idStart = 1, envStart = 1, dataStart = 1, procStart = 1;
-    lines.forEach((l, idx) => {
-      const upper = l.toUpperCase();
-      if (upper.includes('IDENTIFICATION DIVISION')) idStart = idx + 1;
-      else if (upper.includes('ENVIRONMENT DIVISION')) envStart = idx + 1;
-      else if (upper.includes('DATA DIVISION')) dataStart = idx + 1;
-      else if (upper.includes('PROCEDURE DIVISION')) procStart = idx + 1;
-    });
-    return {
-      id: [idStart, envStart > idStart ? envStart - 1 : idStart + 10],
-      env: [envStart, dataStart > envStart ? dataStart - 1 : envStart + 10],
-      data: [dataStart, procStart > dataStart ? procStart - 1 : dataStart + 35],
-      proc: [procStart, lines.length],
-    };
-  }, [cobolContent]);
+  // Division line boundary detection for interactive highlighting (real COBOL content only)
+  const divisionBounds = useMemo(() => resolveCobolDivisionBounds(cobolContent), [cobolContent]);
 
   // Find index of specific files
   const jobFileIdx = files.findIndex((f) => f.relativePath.toLowerCase().endsWith('job.java'));
   const modelFileIdx = files.findIndex((f) => f.relativePath.toLowerCase().endsWith('model.java'));
   const taskletFileIdx = files.findIndex((f) => f.relativePath.toLowerCase().endsWith('tasklet.java'));
 
-  const handleSelectDivision = (div: 'ALL' | 'IDENTIFICATION' | 'DATA' | 'PROCEDURE') => {
+  const handleSelectDivision = (div: DivisionKey) => {
     setActiveDivision(div);
-    if (div === 'IDENTIFICATION' && jobFileIdx >= 0) setSelectedFileIndex(jobFileIdx);
-    else if (div === 'DATA' && modelFileIdx >= 0) setSelectedFileIndex(modelFileIdx);
-    else if (div === 'PROCEDURE' && taskletFileIdx >= 0) setSelectedFileIndex(taskletFileIdx);
+    manualFileSelectedRef.current = true;
+    if (div === 'IDENTIFICATION' && jobFileIdx >= 0) {
+      setSelectedFileIndex(jobFileIdx);
+    } else if (div === 'DATA' && modelFileIdx >= 0) {
+      setSelectedFileIndex(modelFileIdx);
+    } else if (div === 'PROCEDURE' && taskletFileIdx >= 0) {
+      setSelectedFileIndex(taskletFileIdx);
+    } else if (div !== 'ALL') {
+      const bestIdx = pickDefaultGeneratedFileIndex(files, div, methodMappings);
+      if (bestIdx >= 0) setSelectedFileIndex(bestIdx);
+    }
   };
+
+  const sourceHighlightRange = useMemo(() => {
+    if (activeDivision === 'IDENTIFICATION') return divisionBounds.id;
+    if (activeDivision === 'DATA') return divisionBounds.data;
+    if (activeDivision === 'PROCEDURE') return divisionBounds.proc;
+    return undefined;
+  }, [activeDivision, divisionBounds]);
+
+  const targetHighlightRange = useMemo(() => {
+    if (!selectedFile) return undefined;
+    return resolveTargetDivisionRange(
+      selectedFile.content,
+      selectedFile.relativePath,
+      activeDivision,
+      methodMappings,
+    );
+  }, [selectedFile, activeDivision, methodMappings]);
+
+  const feedbackBannerNode = (saveSuccessMsg || saveErrorMsg) ? (
+    <div className="space-y-2">
+      {saveSuccessMsg && (
+        <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs flex items-center justify-between gap-3">
+          <div className="flex items-center space-x-2 min-w-0">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span className="font-medium truncate">{saveSuccessMsg}</span>
+          </div>
+          <div className="flex items-center space-x-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate(ROUTES.PROJECTS.HISTORY(projectId, screenId))}
+              className="inline-flex items-center gap-1 font-semibold text-emerald-900 hover:underline cursor-pointer"
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>View Versions</span>
+            </button>
+            <button type="button" onClick={() => setSaveSuccessMsg(null)} className="text-emerald-700 hover:text-emerald-900 cursor-pointer">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+      {saveErrorMsg && (
+        <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-center justify-between gap-3">
+          <div className="flex items-center space-x-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span className="font-medium truncate">{saveErrorMsg}</span>
+          </div>
+          <button type="button" onClick={() => setSaveErrorMsg(null)} className="text-rose-700 hover:text-rose-900 shrink-0 cursor-pointer">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
+  ) : undefined;
 
   return (
     <div className="space-y-6">
+      <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleFileUpload}
+        className="hidden"
+        accept=".java,.cbl,.cob,.cpy,.tsx,.jsx,.md,.txt,.json,.xml"
+      />
+      <PageHeader title={isCobolProgram ? 'Review Results' : 'Convert'} />
+
       {/* Modernization Workflow Step Bar */}
       <ModernizationWorkflow
         workflowType={isCobolProgram ? 'PROGRAMS' : 'SCREENS'}
@@ -376,11 +473,7 @@ export const ResultInspectionPage: React.FC = () => {
               />
             )}
           </div>
-          <p className="text-slate-500 text-xs mt-1">
-            {isCobolProgram
-              ? 'Complete modernization journey: Trace transformation from legacy COBOL divisions to modern Java Spring Boot microservice.'
-              : 'Inspect generated React TypeScript components and UI conversion.'}
-          </p>
+       
         </div>
 
         <div className="flex items-center space-x-2 flex-wrap gap-2">
@@ -442,24 +535,24 @@ export const ResultInspectionPage: React.FC = () => {
       {/* Metrics Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
-          <p className="text-slate-500 text-[11px] font-semibold uppercase">SOURCE PROGRAM</p>
-          <p className="font-bold text-slate-700 font-mono mt-0.5 truncate">{screenName}</p>
+          <p className="text-slate-600 text-xs font-semibold">Source Program</p>
+          <p className="font-bold text-slate-800 font-mono mt-0.5 truncate">{screenName}</p>
         </div>
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
-          <p className="text-slate-500 text-[11px] font-semibold uppercase">LEGACY COBOL LOC</p>
-          <p className="font-bold text-blue-600 mt-0.5">{cobolLoc} lines</p>
+          <p className="text-slate-600 text-xs font-semibold">Legacy COBOL LOC</p>
+          <p className="font-bold text-blue-700 mt-0.5">{cobolLoc} lines</p>
         </div>
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
-          <p className="text-slate-500 text-[11px] font-semibold uppercase">EXECUTION DURATION</p>
-          <p className="font-bold text-[#079455] mt-0.5">{executionDuration ?? '2.4s'}</p>
+          <p className="text-slate-600 text-xs font-semibold">Execution Duration</p>
+          <p className="font-bold text-emerald-700 mt-0.5">{executionDuration ?? '2.4s'}</p>
         </div>
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
-          <p className="text-slate-500 text-[11px] font-semibold uppercase">FILES GENERATED</p>
-          <p className="font-bold text-indigo-600 mt-0.5">{hasRealResult ? files.length : '4'}</p>
+          <p className="text-slate-600 text-xs font-semibold">Files Generated</p>
+          <p className="font-bold text-indigo-700 mt-0.5">{hasRealResult ? files.length : '4'}</p>
         </div>
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
-          <p className="text-slate-500 text-[11px] font-semibold uppercase">MODERN JAVA LOC</p>
-          <p className="font-bold text-brand-600 mt-0.5">{generatedLoc ?? '—'} lines</p>
+          <p className="text-slate-600 text-xs font-semibold">Modern Java LOC</p>
+          <p className="font-bold text-brand-700 mt-0.5">{generatedLoc ?? '—'} lines</p>
         </div>
       </div>
 
@@ -520,71 +613,71 @@ export const ResultInspectionPage: React.FC = () => {
       {/* 1. ARCHITECTURE & DIVISION MAPPING VIEW */}
       {activeViewTab === 'architecture' && isCobolProgram ? (
         <div className="space-y-6">
-          <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-2xl p-6 text-white shadow-md">
+          <div className="bg-white border border-[#D9E2EC] rounded-2xl p-6 text-[#091E42] shadow-2xs">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 text-[11px] font-semibold border border-blue-400/30 uppercase tracking-wider mb-2">
+                <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-[#E8F1FF] text-[#244A70] text-xs font-semibold border border-[#B3D4FF] mb-2">
                   <Workflow className="w-3.5 h-3.5" />
                   <span>Mainframe Decomposition Architecture</span>
                 </span>
-                <h2 className="text-xl font-bold">Deterministic Modernization Pipeline</h2>
-                <p className="text-slate-300 text-xs mt-1 max-w-2xl leading-relaxed">
+                <h2 className="text-xl font-bold text-[#091E42]">Deterministic Modernization Pipeline</h2>
+                <p className="text-[#42526E] text-sm mt-1 max-w-[60ch] leading-relaxed">
                   How the transpile engine breaks down legacy monolithic COBOL files ({screenName}) into modular Spring Boot Batch enterprise components.
                 </p>
               </div>
-              <div className="flex items-center space-x-2 bg-white/10 backdrop-blur-sm px-4 py-2.5 rounded-xl border border-white/10 text-xs font-mono">
-                <span className="text-cyan-300">{cobolLoc} COBOL LOC</span>
-                <ArrowRight className="w-4 h-4 text-slate-400" />
-                <span className="text-emerald-300">{generatedLoc} Java LOC</span>
+              <div className="flex items-center space-x-2 border-l-2 border-[#244A70] pl-3 py-1 text-xs font-mono shrink-0">
+                <span className="text-[#244A70] font-semibold">{cobolLoc} COBOL LOC</span>
+                <ArrowRight className="w-4 h-4 text-[#526071]" />
+                <span className="text-[#006644] font-semibold">{generatedLoc} Java LOC</span>
               </div>
             </div>
 
-            {/* Pipeline Stage Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6">
-              <div className="bg-white/10 rounded-xl p-4 border border-white/10 backdrop-blur-sm hover:bg-white/15 transition-all">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-cyan-300 uppercase">IDENTIFICATION &amp; ENV</span>
-                  <span className="px-1.5 py-0.5 rounded text-[10px] bg-cyan-500/20 text-cyan-200">Pass 1</span>
+            {/* Pipeline Stage Columns */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-6 pt-5 border-t border-slate-200">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#244A70]">Identification &amp; Env</span>
+                  <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#E8F1FF] text-[#244A70]">Pass 1</span>
                 </div>
-                <h4 className="text-sm font-bold text-white mt-1.5">Spring Batch Job Config</h4>
-                <p className="text-[11px] text-slate-300 font-mono mt-1 truncate">...Job.java</p>
-                <p className="text-[11px] text-slate-300 mt-2 leading-relaxed">
+                <h3 className="text-sm font-bold text-[#091E42]">Spring Batch Job Config</h3>
+                <p className="text-xs text-[#42526E] font-mono truncate">...Job.java</p>
+                <p className="text-xs text-[#42526E] leading-relaxed">
                   Translates program metadata, environment DD names, and batch flow into Spring Batch @Configuration with Job &amp; Step definitions.
                 </p>
               </div>
 
-              <div className="bg-white/10 rounded-xl p-4 border border-white/10 backdrop-blur-sm hover:bg-white/15 transition-all">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-purple-300 uppercase">WORKING-STORAGE</span>
-                  <span className="px-1.5 py-0.5 rounded text-[10px] bg-purple-500/20 text-purple-200">Pass 2</span>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#403294]">Working-Storage</span>
+                  <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#EAE6FF] text-[#403294]">Pass 2</span>
                 </div>
-                <h4 className="text-sm font-bold text-white mt-1.5">Record &amp; Domain Model</h4>
-                <p className="text-[11px] text-slate-300 font-mono mt-1 truncate">...Model.java</p>
-                <p className="text-[11px] text-slate-300 mt-2 leading-relaxed">
+                <h3 className="text-sm font-bold text-[#091E42]">Record &amp; Domain Model</h3>
+                <p className="text-xs text-[#42526E] font-mono truncate">...Model.java</p>
+                <p className="text-xs text-[#42526E] leading-relaxed">
                   Converts 01-level and 05-level COBOL records, COMP-3 packed decimals, and 88 conditionals into type-safe POJOs and Records.
                 </p>
               </div>
 
-              <div className="bg-white/10 rounded-xl p-4 border border-white/10 backdrop-blur-sm hover:bg-white/15 transition-all">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-emerald-300 uppercase">PROCEDURE DIVISION</span>
-                  <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-200">Pass 3</span>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#006644]">Procedure Division</span>
+                  <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#E3FCEF] text-[#006644]">Pass 3</span>
                 </div>
-                <h4 className="text-sm font-bold text-white mt-1.5">Tasklet Business Logic</h4>
-                <p className="text-[11px] text-slate-300 font-mono mt-1 truncate">...Tasklet.java</p>
-                <p className="text-[11px] text-slate-300 mt-2 leading-relaxed">
+                <h3 className="text-sm font-bold text-[#091E42]">Tasklet Business Logic</h3>
+                <p className="text-xs text-[#42526E] font-mono truncate">...Tasklet.java</p>
+                <p className="text-xs text-[#42526E] leading-relaxed">
                   Refactors PERFORM loops, EVALUATE TRUE conditionals, and CICS calls into Spring Batch Tasklet execute() methods.
                 </p>
               </div>
 
-              <div className="bg-white/10 rounded-xl p-4 border border-white/10 backdrop-blur-sm hover:bg-white/15 transition-all">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-amber-300 uppercase">AST &amp; AUDIT LOGS</span>
-                  <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-200">Pass 4</span>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#974F0C]">AST &amp; Audit Logs</span>
+                  <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#FFF0B3] text-[#172B4D]">Pass 4</span>
                 </div>
-                <h4 className="text-sm font-bold text-white mt-1.5">Transpiler Compliance</h4>
-                <p className="text-[11px] text-slate-300 font-mono mt-1 truncate">conversion_report.md</p>
-                <p className="text-[11px] text-slate-300 mt-2 leading-relaxed">
+                <h3 className="text-sm font-bold text-[#091E42]">Transpiler Compliance</h3>
+                <p className="text-xs text-[#42526E] font-mono truncate">conversion_report.md</p>
+                <p className="text-xs text-[#42526E] leading-relaxed">
                   Full AST verification report, CICS statement normalization metrics, and unresolved copybook warnings.
                 </p>
               </div>
@@ -597,7 +690,7 @@ export const ResultInspectionPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[11px] font-semibold bg-slate-50">
+                  <tr className="border-b border-slate-200 text-slate-600 text-xs font-semibold">
                     <th className="py-2.5 px-4">COBOL Legacy Construct</th>
                     <th className="py-2.5 px-4">Java 17 + Spring Boot Equivalent</th>
                     <th className="py-2.5 px-4">Generated Target File</th>
@@ -651,6 +744,11 @@ export const ResultInspectionPage: React.FC = () => {
               </table>
             </div>
           </div>
+
+          <VsamDataMigrationCard
+            projectId={projectId}
+            onOpenWorkspace={() => navigate(ROUTES.PROJECTS.DATA_MIGRATION(projectId))}
+          />
         </div>
       ) : activeViewTab === 'mapping' && isCobolProgram ? (
         /* 2. METHOD & PARAGRAPH MAPPING VIEW */
@@ -708,300 +806,65 @@ export const ResultInspectionPage: React.FC = () => {
           )}
         </div>
       ) : activeViewTab === 'transform' && isCobolProgram ? (
-        /* 3. TRANSFORMATION SIDE-BY-SIDE SPLIT VIEW */
-        <div className="space-y-4">
-          {/* Interactive Transformation Flow Connector */}
-          <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-              <div className="flex items-center space-x-2">
-                <span className="font-bold text-slate-800 flex items-center space-x-1.5">
-                  <ArrowRightLeft className="w-4 h-4 text-[#0652CC]" />
-                  <span>Division-to-Component Mapping:</span>
-                </span>
-                <span className="text-slate-500">Click a division to synchronize both views:</span>
-              </div>
-              <div className="flex items-center space-x-2 flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => handleSelectDivision('ALL')}
-                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition-all ${
-                    activeDivision === 'ALL'
-                      ? 'bg-slate-900 border-slate-900 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  View All
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectDivision('IDENTIFICATION')}
-                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold flex items-center space-x-1 transition-all ${
-                    activeDivision === 'IDENTIFICATION'
-                      ? 'bg-blue-600 border-blue-600 text-white'
-                      : 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100'
-                  }`}
-                >
-                  <span>IDENTIFICATION</span>
-                  <ArrowRight className="w-3 h-3 opacity-70" />
-                  <span className="font-mono">Job.java</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectDivision('DATA')}
-                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold flex items-center space-x-1 transition-all ${
-                    activeDivision === 'DATA'
-                      ? 'bg-purple-600 border-purple-600 text-white'
-                      : 'bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100'
-                  }`}
-                >
-                  <span>WORKING-STORAGE</span>
-                  <ArrowRight className="w-3 h-3 opacity-70" />
-                  <span className="font-mono">Model.java</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectDivision('PROCEDURE')}
-                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold flex items-center space-x-1 transition-all ${
-                    activeDivision === 'PROCEDURE'
-                      ? 'bg-emerald-600 border-emerald-600 text-white'
-                      : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
-                  }`}
-                >
-                  <span>PROCEDURE DIVISION</span>
-                  <ArrowRight className="w-3 h-3 opacity-70" />
-                  <span className="font-mono">Tasklet.java</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Side-by-Side 2-Column Split Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-            {/* LEFT COLUMN: LEGACY COBOL SOURCE */}
-            <div className="space-y-3">
-              <div className="flex justify-between items-center text-xs font-semibold text-slate-700">
-                <span className="flex items-center space-x-2">
-                  <FileCode className="w-4 h-4 text-blue-600" />
-                  <span className="text-slate-900 font-bold">Original COBOL Source</span>
-                  <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded border border-blue-200 font-mono">
-                    {screenName}
-                  </span>
-                </span>
-                <span className="text-slate-500 font-mono text-[11px]">
-                  {loadingSource ? 'Loading...' : `${cobolLoc} lines`}
-                </span>
-              </div>
-
-              <CodeViewer
-                code={cobolContent}
-                filename={screenName}
-                language="cobol"
-                highlightStartLine={
-                  activeDivision === 'IDENTIFICATION'
-                    ? divisionLines.id[0]
-                    : activeDivision === 'DATA'
-                    ? divisionLines.data[0]
-                    : activeDivision === 'PROCEDURE'
-                    ? divisionLines.proc[0]
-                    : undefined
-                }
-                highlightEndLine={
-                  activeDivision === 'IDENTIFICATION'
-                    ? divisionLines.id[1]
-                    : activeDivision === 'DATA'
-                    ? divisionLines.data[1]
-                    : activeDivision === 'PROCEDURE'
-                    ? divisionLines.proc[1]
-                    : undefined
-                }
-              />
-            </div>
-
-            {/* RIGHT COLUMN: GENERATED MODERN JAVA COMPONENT */}
-            <div className="space-y-3">
-              <div className="flex justify-between items-center text-xs font-semibold text-slate-700 flex-wrap gap-2">
-                <span className="flex items-center space-x-2">
-                  <Code2 className="w-4 h-4 text-emerald-600" />
-                  <span className="text-slate-900 font-bold">Modern Java Microservice</span>
-                  {isEditing && (
-                    <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded border border-amber-300">
-                      Editing Mode
-                    </span>
-                  )}
-                </span>
-
-                {/* File Action Controls: Upload & Replace / Edit / Save */}
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    onChange={handleFileUpload}
-                    className="hidden"
-                    accept=".java,.cbl,.cob,.cpy,.tsx,.jsx,.md,.txt,.json,.xml"
-                  />
-
-                  {!isEditing ? (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="text-xs space-x-1.5 border-slate-300 hover:bg-slate-50 text-slate-700 h-8"
-                      >
-                        <Upload className="w-3.5 h-3.5 text-slate-500" />
-                        <span>Upload &amp; Replace</span>
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={handleStartEdit}
-                        className="text-xs space-x-1.5 border-[#0652CC] text-[#0652CC] hover:bg-blue-50 h-8 font-semibold"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                        <span>Edit File</span>
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setIsEditing(false);
-                          setEditedCode(selectedFile?.content ?? '');
-                          setSaveErrorMsg(null);
-                        }}
-                        disabled={isSavingCode}
-                        className="text-xs space-x-1 border-slate-300 hover:bg-slate-100 text-slate-700 h-8"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                        <span>Cancel</span>
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={handleSaveFileContent}
-                        disabled={isSavingCode}
-                        className="text-xs space-x-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold h-8"
-                      >
-                        <Save className="w-3.5 h-3.5" />
-                        <span>{isSavingCode ? 'Saving...' : 'Save & Update'}</span>
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* Feedback Alerts */}
-              {saveSuccessMsg && (
-                <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span className="font-medium">{saveSuccessMsg}</span>
-                  </div>
-                  <div className="flex items-center space-x-3">
-                    <button
-                      type="button"
-                      onClick={() => navigate(ROUTES.PROJECTS.HISTORY(projectId, screenId))}
-                      className="inline-flex items-center gap-1 font-semibold text-emerald-900 hover:underline cursor-pointer"
-                    >
-                      <History className="w-3.5 h-3.5" />
-                      <span>View Versions</span>
-                    </button>
-                    <button onClick={() => setSaveSuccessMsg(null)} className="text-emerald-700 hover:text-emerald-900">
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {saveErrorMsg && (
-                <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                    <span className="font-medium">{saveErrorMsg}</span>
-                  </div>
-                  <button onClick={() => setSaveErrorMsg(null)} className="text-rose-700 hover:text-rose-900">
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {/* Target File Switcher Tabs */}
-              {files.length > 1 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {files.map((file, index) => {
-                    const isSelected = index === selectedFileIndex;
-                    const fileName = file.relativePath.split('/').pop() || file.relativePath;
-                    const isJob = fileName.endsWith('Job.java');
-                    const isModel = fileName.endsWith('Model.java');
-                    const isTasklet = fileName.endsWith('Tasklet.java');
-                    return (
-                      <button
-                        key={file.relativePath}
-                        onClick={() => setSelectedFileIndex(index)}
-                        className={`text-xs font-mono px-2.5 py-1 rounded-lg border transition-all flex items-center space-x-1.5 ${
-                          isSelected
-                            ? 'bg-[#0652CC] border-[#0652CC] text-white font-semibold shadow-xs'
-                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span>{fileName}</span>
-                        {isJob && <span className={`text-[9px] px-1 py-0.2 rounded font-sans uppercase font-bold ${isSelected ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-800'}`}>Job</span>}
-                        {isModel && <span className={`text-[9px] px-1 py-0.2 rounded font-sans uppercase font-bold ${isSelected ? 'bg-white/20 text-white' : 'bg-purple-100 text-purple-800'}`}>Model</span>}
-                        {isTasklet && <span className={`text-[9px] px-1 py-0.2 rounded font-sans uppercase font-bold ${isSelected ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'}`}>Tasklet</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Code Viewer or Inline Code Editor */}
-              {isEditing ? (
-                <CodeEditor
-                  code={editedCode}
-                  onChange={setEditedCode}
-                  onSave={handleSaveFileContent}
-                  onReset={() => setEditedCode(selectedFile?.content ?? '')}
-                  isModified={editedCode !== (selectedFile?.content ?? '')}
-                  filename={selectedFile?.relativePath ?? fallbackResultFilename(screenName)}
-                  language={selectedFile?.relativePath.endsWith('.java') ? 'java' : selectedFile?.relativePath.endsWith('.tsx') ? 'tsx' : 'markdown'}
-                  height="580px"
-                />
-              ) : (
-                <CodeViewer
-                  code={selectedFile?.content ?? ''}
-                  filename={selectedFile?.relativePath ?? fallbackResultFilename(screenName)}
-                  language={selectedFile?.relativePath.endsWith('.java') ? 'java' : selectedFile?.relativePath.endsWith('.tsx') ? 'tsx' : 'markdown'}
-                />
-              )}
-            </div>
-          </div>
-        </div>
+        /* 3. BALANCED IDE SIDE-BY-SIDE SPLIT WORKSPACE */
+        <CodeComparisonWorkspace
+          sourceCode={cobolContent}
+          sourceFilename={screenName}
+          sourceLanguage="cobol"
+          sourceLoading={loadingSource}
+          leftTitle="Original COBOL"
+          leftBadgeLabel="COBOL"
+          sourceHighlightRange={sourceHighlightRange}
+          files={files}
+          selectedFileIndex={selectedFileIndex}
+          onSelectFile={handleManualSelectFile}
+          rightTitle="Generated Java"
+          targetHighlightRange={targetHighlightRange}
+          showDivisionMapping
+          activeDivision={activeDivision}
+          onSelectDivision={handleSelectDivision}
+          hasJobFile={jobFileIdx >= 0}
+          hasModelFile={modelFileIdx >= 0}
+          hasTaskletFile={taskletFileIdx >= 0}
+          methodMappings={methodMappings}
+          allowEdit
+          isReadOnly={isContractReadOnly}
+          isEditing={isEditing}
+          editedCode={editedCode}
+          isSavingCode={isSavingCode}
+          onStartEdit={handleStartEdit}
+          onCancelEdit={() => {
+            setIsEditing(false);
+            setEditedCode(selectedFile?.content ?? '');
+            setSaveErrorMsg(null);
+          }}
+          onSaveEdit={handleSaveFileContent}
+          onChangeEditedCode={setEditedCode}
+          onResetEditedCode={() => setEditedCode(selectedFile?.content ?? '')}
+          onTriggerUploadReplace={() => fileInputRef.current?.click()}
+          feedbackBanner={feedbackBannerNode}
+        />
       ) : (
         /* 4. SINGLE FILE INSPECTOR / NON-COBOL FULL VIEW */
         <div className="space-y-4">
           <div className="flex justify-between items-center text-xs font-semibold text-slate-700 flex-wrap gap-2">
-            <span className="flex items-center space-x-2">
-              <FileCode className="w-4 h-4 text-brand-600" />
-              <span>Generated Code ({selectedFile?.relativePath})</span>
+            <span className="flex items-center space-x-2 min-w-0">
+              <FileCode className="w-4 h-4 text-brand-600 shrink-0" />
+              <span className="truncate">Generated Code ({selectedFile?.relativePath})</span>
               {isEditing && (
-                <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded border border-amber-300">
+                <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded border border-amber-300 shrink-0">
                   Editing Mode
                 </span>
               )}
             </span>
 
             {/* Action Buttons: Edit, Upload, Save, Cancel */}
-            <div className="flex items-center space-x-2">
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileUpload}
-                className="hidden"
-                accept=".java,.cbl,.cob,.cpy,.tsx,.jsx,.md,.txt,.json,.xml"
-              />
-
-              {!isEditing ? (
+            <div className="flex items-center space-x-2 shrink-0">
+              {isContractReadOnly ? (
+                <span className="px-2.5 py-1 rounded border border-slate-200 bg-slate-100 text-slate-600 text-[11px] font-medium">
+                  Read-only
+                </span>
+              ) : !isEditing ? (
                 <>
                   <Button
                     size="sm"
@@ -1052,55 +915,15 @@ export const ResultInspectionPage: React.FC = () => {
             </div>
           </div>
 
-          {saveSuccessMsg && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span className="font-medium">{saveSuccessMsg}</span>
-              </div>
-              <div className="flex items-center space-x-3">
-                <button
-                  type="button"
-                  onClick={() => navigate(ROUTES.PROJECTS.HISTORY(projectId, screenId))}
-                  className="inline-flex items-center gap-1 font-semibold text-emerald-900 hover:underline cursor-pointer"
-                >
-                  <History className="w-3.5 h-3.5" />
-                  <span>View Versions</span>
-                </button>
-                <button onClick={() => setSaveSuccessMsg(null)} className="text-emerald-700 hover:text-emerald-900">
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {saveErrorMsg && (
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span className="font-medium">{saveErrorMsg}</span>
-              </div>
-              <button onClick={() => setSaveErrorMsg(null)} className="text-rose-700 hover:text-rose-900">
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
+          {feedbackBannerNode}
 
           {files.length > 1 && (
-            <div className="flex flex-wrap gap-2">
-              {files.map((file, index) => (
-                <button
-                  key={file.relativePath}
-                  onClick={() => setSelectedFileIndex(index)}
-                  className={`text-xs font-mono px-2.5 py-1 rounded-lg border ${
-                    index === selectedFileIndex
-                      ? 'bg-brand-50 border-brand-300 text-brand-700 font-semibold'
-                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  {file.relativePath}
-                </button>
-              ))}
+            <div className="max-w-md">
+              <GeneratedFileSelector
+                files={files}
+                selectedIndex={selectedFileIndex}
+                onSelect={handleManualSelectFile}
+              />
             </div>
           )}
 
@@ -1112,13 +935,15 @@ export const ResultInspectionPage: React.FC = () => {
               onReset={() => setEditedCode(selectedFile?.content ?? '')}
               isModified={editedCode !== (selectedFile?.content ?? '')}
               filename={selectedFile?.relativePath ?? fallbackResultFilename(screenName)}
-              language={selectedFile?.relativePath.endsWith('.java') ? 'java' : selectedFile?.relativePath.endsWith('.tsx') ? 'tsx' : 'markdown'}
+              language={inferCodeLanguage(selectedFile?.relativePath)}
+              readOnly={isContractReadOnly}
               height="580px"
             />
           ) : (
             <CodeViewer
               code={selectedFile?.content ?? ''}
               filename={selectedFile?.relativePath ?? fallbackResultFilename(screenName)}
+              language={inferCodeLanguage(selectedFile?.relativePath)}
             />
           )}
         </div>

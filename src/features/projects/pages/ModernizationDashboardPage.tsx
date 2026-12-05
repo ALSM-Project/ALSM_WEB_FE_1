@@ -392,9 +392,7 @@ export const ModernizationDashboardPage: React.FC = () => {
     <div className="space-y-6">
       {/* ─── 1. DASHBOARD HEADER ────────────────────────────────────────────── */}
       <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-          </div>
+        <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0F172A]">
             Workspace Dashboard
           </h1>
@@ -543,30 +541,30 @@ export const ModernizationDashboardPage: React.FC = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#F1F5F9] text-[#64748B] font-semibold">
-                      <th className="py-2.5 pr-3">Project Name</th>
-                      <th className="py-2.5 px-3">Conversion Type</th>
-                      <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 px-3">Last Updated</th>
-                      <th className="py-2.5 pl-3 text-right">Action</th>
+                    <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#64748B] font-semibold text-[11px] uppercase tracking-wider">
+                      <th className="py-3 px-4 text-left whitespace-nowrap">Project Name</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">Conversion Type</th>
+                      <th className="py-3 px-4 text-center whitespace-nowrap">Status</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">Last Updated</th>
+                      <th className="py-3 px-4 text-right whitespace-nowrap">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F1F5F9]">
                     {recentProjects.map((p) => (
                       <tr key={p.id} className="hover:bg-slate-50/70 transition-colors group">
-                        <td className="py-3 pr-3 font-semibold text-[#0F172A] truncate max-w-[180px]">
+                        <td className="py-3 px-4 align-middle font-semibold text-[#0F172A] truncate max-w-[180px]">
                           {p.name}
                         </td>
-                        <td className="py-3 px-3 text-[#475569] font-mono text-[11px]">
+                        <td className="py-3 px-4 align-middle text-left text-[#475569] font-mono text-[11px] whitespace-nowrap">
                           {CONVERSION_TYPE_LABELS[p.conversionType] || 'BMS/DSPF → React'}
                         </td>
-                        <td className="py-3 px-3">
+                        <td className="py-3 px-4 align-middle text-center whitespace-nowrap">
                           {renderProjectStatusBadge(p.status)}
                         </td>
-                        <td className="py-3 px-3 text-[#64748B] text-[11px]">
+                        <td className="py-3 px-4 align-middle text-left text-[#64748B] text-[11px] tabular-nums whitespace-nowrap">
                           {formatDate(p.updatedAt || p.createdAt)}
                         </td>
-                        <td className="py-3 pl-3 text-right">
+                        <td className="py-3 px-4 align-middle text-right whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => navigate(ROUTES.PROJECTS.OVERVIEW(p.id))}

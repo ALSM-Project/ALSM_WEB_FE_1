@@ -3,19 +3,22 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
-  Bot,
   CheckCircle2,
   Clock3,
+  Columns2,
   Download,
   FileCode,
   History,
   LoaderCircle,
   RotateCcw,
+  ScanSearch,
   Sliders,
+  Sparkles,
 } from 'lucide-react';
 import { ApiError } from '@/services/api/apiError';
 import { ROUTES } from '@/shared/constants/routes';
 import { Button } from '@/shared/ui/Button';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { ModernizationWorkflow } from '@/shared/ui/ModernizationWorkflow';
 import { StatusBadge } from '@/shared/ui/Badge';
 import { useConversionJob } from '../queries/useConversionJob';
@@ -23,11 +26,11 @@ import { useConversionResult } from '../queries/useConversionResult';
 import {
   useTriggerAiValidation,
   useReviewValidationFinding,
-  useApplyAiFix,
   useValidationFindings,
   useValidationRun,
   useValidationRuns,
 } from '../queries/useValidation';
+import { AiSuggestedFixModal } from '../components/AiSuggestedFixModal';
 import {
   ValidationFindingStatus,
   ValidationRunStatus,
@@ -37,11 +40,14 @@ import {
 import { FindingCard } from '../components/FindingCard';
 import { ProgramSwitcher } from '../components/ProgramSwitcher';
 import { CodeViewer } from '../components/CodeViewer';
+import { CodeContextModal, type GeneratedCodeFile } from '../components/CodeContextModal';
 import { NotApplicableModal } from '../components/NotApplicableModal';
+import { extractCodeSnippet, formatLineRange } from '../utils/codeSnippet';
 import { conversionService } from '../services/conversion.service';
 import { projectService } from '@/features/projects/services/project.service';
 import { resolveWorkspace } from '@/features/projects/utils/conversionTypeResolver';
 import { isCobolProjectSync } from '@/shared/utils/projectCache';
+import { getSavedCobolStage, saveCobolStage } from '@/features/screens/utils/cobolStage';
 import type { Project } from '@/features/projects/types/project';
 import type { LegacyScreen } from '@/features/screens/types/screen';
 import { EnsureQueryClient } from '@/shared/ui/EnsureQueryClient';
@@ -169,6 +175,14 @@ const ReviewFindingsContent: React.FC = () => {
   const mappingRoute = isCobol
     ? ROUTES.PROJECTS.METHOD_MAPPING(projectId, screenId)
     : ROUTES.PROJECTS.MAPPING(projectId, screenId);
+
+  React.useEffect(() => {
+    if (!isCobol || !projectId) return;
+    const saved = getSavedCobolStage(projectId);
+    if (!saved || saved === 'ANALYZE') {
+      saveCobolStage(projectId, 'VALIDATE');
+    }
+  }, [isCobol, projectId]);
   const conversionQuery = useConversionJob(projectId, screenId);
   const conversion = conversionQuery.data;
   const conversionCompleted = conversion?.status === 'COMPLETED';
@@ -189,10 +203,11 @@ const ReviewFindingsContent: React.FC = () => {
   const completedRun = currentRun?.status === ValidationRunStatus.COMPLETED;
   const findingsQuery = useValidationFindings(projectId, currentRun?.id, completedRun);
   const reviewFinding = useReviewValidationFinding(projectId, currentRun?.id);
-  const applyAiFix = useApplyAiFix(projectId, currentRun?.id);
+  const [aiSuggestionFinding, setAiSuggestionFinding] = useState<ValidationFinding | null>(null);
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const [selectedGeneratedFilePath, setSelectedGeneratedFilePath] = useState<string | null>(null);
   const [notApplicableFinding, setNotApplicableFinding] = useState<ValidationFinding | null>(null);
+  const [codeModalOpen, setCodeModalOpen] = useState(false);
 
   const pageState = deriveReviewFindingsPageState({
     conversion,
@@ -232,16 +247,25 @@ const ReviewFindingsContent: React.FC = () => {
     Boolean(locationGeneratedFile) &&
     locationGeneratedFile?.relativePath === selectedGeneratedFile?.relativePath;
 
+  const resolveGeneratedFileContent = (file: GeneratedCodeFile): string =>
+    (file.relativePath.toLowerCase().endsWith('.tsx') &&
+      localStorage.getItem(`alsm_custom_code_${projectId}_${screenId}`)) ||
+    file.content;
+
+  const openCodeComparison = (finding?: ValidationFinding) => {
+    if (finding) {
+      setSelectedFindingId(finding.id);
+      setSelectedGeneratedFilePath(null);
+    }
+    setCodeModalOpen(true);
+  };
+
   const submitReview = (finding: ValidationFinding, status: HumanReviewTargetStatus) => {
     reviewFinding.mutate({ findingId: finding.id, input: { status } });
   };
 
   const handleAcceptAiFix = (finding: ValidationFinding) => {
-    applyAiFix.mutate(finding.id, {
-      onSuccess: () => {
-        conversionResultQuery.refetch();
-      },
-    });
+    setAiSuggestionFinding(finding);
   };
 
   const submitNotApplicable = (reason: string) => {
@@ -255,8 +279,50 @@ const ReviewFindingsContent: React.FC = () => {
     );
   };
 
-  const runValidationButton = (label: string) => {
+const ValidationEmptyState: React.FC<{
+  action: React.ReactNode;
+  triggerError: string | null;
+}> = ({ action, triggerError }) => (
+  <div className="rounded-xl border border-slate-200 bg-white px-6 py-14 text-center shadow-sm">
+    <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-[#0652CC]">
+      <ScanSearch className="h-6 w-6" strokeWidth={1.75} />
+    </div>
+    <h2 className="text-base font-semibold text-slate-900">
+      Compare the COBOL logic with the generated Java
+    </h2>
+    <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+      AI checks business logic, data flow and edge cases, then lists findings for you to review. This is read-only; your code is not modified.
+    </p>
+    <div className="mt-6 flex justify-center">{action}</div>
+    <p className="mt-3 text-xs text-slate-400">Usually takes 1–3 minutes</p>
+    {triggerError && (
+      <p className="mt-3 text-sm font-semibold text-rose-700" role="alert">
+        {triggerError}
+      </p>
+    )}
+  </div>
+);
+
+  const runValidationButton = (label: string, variant: 'primary' | 'secondary' = 'secondary') => {
     const isRunning = triggerValidation.isPending || validationActive;
+    if (variant === 'primary') {
+      return (
+        <Button
+          type="button"
+          onClick={() => triggerValidation.mutate()}
+          disabled={!conversionCompleted || isRunning}
+          className="space-x-1.5 rounded-full bg-[#0652CC] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0B2B5B] shadow-none disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition-all"
+        >
+          {isRunning ? (
+            <LoaderCircle className="h-3.5 w-3.5 animate-spin text-white" />
+          ) : (
+            <Sparkles className="h-3.5 w-3.5 text-white" />
+          )}
+          <span>{isRunning ? 'Running AI…' : label}</span>
+        </Button>
+      );
+    }
+
     return (
       <Button
         type="button"
@@ -323,18 +389,10 @@ const ReviewFindingsContent: React.FC = () => {
         );
       case 'NO_VALIDATION_RUN':
         return (
-          <StatePanel
-            icon={<Bot className="h-5 w-5" />}
-            title="AI Validation has not been run for this conversion"
-            action={runValidationButton('Run AI Validation')}
-          >
-            Start an asynchronous AI-assisted semantic comparison when you are ready.
-            {triggerError && (
-              <p className="mt-3 font-semibold text-rose-700" role="alert">
-                {triggerError}
-              </p>
-            )}
-          </StatePanel>
+          <ValidationEmptyState
+            action={runValidationButton('Run AI Validation', 'primary')}
+            triggerError={triggerError}
+          />
         );
       case 'VALIDATION_QUEUED':
         return (
@@ -396,12 +454,44 @@ const ReviewFindingsContent: React.FC = () => {
             )}
           </StatePanel>
         );
-      case 'VALIDATION_COMPLETED_WITH_FINDINGS':
+      case 'VALIDATION_COMPLETED_WITH_FINDINGS': {
+        const legacyLineRange = formatLineRange(
+          selectedFinding?.sourceLocation?.startLine,
+          selectedFinding?.sourceLocation?.endLine,
+        );
+        const targetLineRange = formatLineRange(
+          selectedFinding?.targetLocation?.startLine,
+          selectedFinding?.targetLocation?.endLine,
+        );
+        const legacySnippet = legacySource?.content
+          ? extractCodeSnippet(
+              legacySource.content,
+              selectedFinding?.sourceLocation?.startLine,
+              selectedFinding?.sourceLocation?.endLine,
+              4,
+            )
+          : null;
+        const generatedCodeText = selectedGeneratedFile
+          ? resolveGeneratedFileContent(selectedGeneratedFile)
+          : null;
+        const generatedSnippet = generatedCodeText
+          ? extractCodeSnippet(
+              generatedCodeText,
+              locationMatchesSelectedFile
+                ? selectedFinding?.targetLocation?.startLine
+                : undefined,
+              locationMatchesSelectedFile
+                ? selectedFinding?.targetLocation?.endLine
+                : undefined,
+              5,
+            )
+          : null;
+
         return (
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-7">
+          <div className="grid min-w-0 gap-6 lg:grid-cols-12">
+            <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm lg:col-span-7">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                <div>
+                <div className="min-w-0">
                   <h2 className="text-base font-bold text-slate-900">Validation Finding Summary</h2>
                   <p className="mt-1 text-xs text-slate-500">
                     {reviewedCount} of {findings.length} findings reviewed
@@ -419,14 +509,14 @@ const ReviewFindingsContent: React.FC = () => {
                   {reviewError}
                 </p>
               )}
-              <div className="space-y-3">
+              <div className="space-y-3 min-w-0">
                 {findings.map((finding) => (
                   <FindingCard
                     key={finding.id}
                     finding={finding}
                     isSelected={finding.id === selectedFinding?.id}
                     isSubmitting={reviewFinding.isPending}
-                    isFixing={applyAiFix.isPending && (applyAiFix.variables as string) === finding.id}
+                    isFixing={aiSuggestionFinding?.id === finding.id}
                     onSelect={() => {
                       setSelectedFindingId(finding.id);
                       setSelectedGeneratedFilePath(null);
@@ -434,41 +524,64 @@ const ReviewFindingsContent: React.FC = () => {
                     onReview={submitReview}
                     onMarkNotApplicable={setNotApplicableFinding}
                     onAcceptAiFix={handleAcceptAiFix}
+                    onInspectCode={openCodeComparison}
                   />
                 ))}
               </div>
             </div>
 
-            <aside className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-5">
-              <div>
-                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <FileCode className="h-4 w-4 text-brand-600" />
-                  Code context
-                </h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  Locations come from the persisted finding. No code snippets are fabricated.
-                </p>
+            <aside className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm lg:col-span-5 lg:sticky lg:top-20 lg:self-start">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <FileCode className="h-4 w-4 text-brand-600 shrink-0" />
+                    Code context
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Focused around finding lines. Open side-by-side to compare full files.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => openCodeComparison()}
+                  className="h-8 gap-1.5 rounded-lg border-[#0652CC] bg-white px-2.5 text-xs font-semibold text-[#0652CC] hover:bg-blue-50 shadow-none shrink-0"
+                >
+                  <Columns2 className="h-3.5 w-3.5" />
+                  <span>View Side-by-Side</span>
+                </Button>
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                    Original legacy source
-                  </p>
+              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                      Original legacy source
+                    </p>
+                    {legacyLineRange && (
+                      <span className="rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-800">
+                        {legacyLineRange}
+                      </span>
+                    )}
+                  </div>
                   {legacySource?.linesOfCode ? (
                     <span className="text-[11px] font-mono text-slate-500 font-medium">
                       {legacySource.linesOfCode} lines
                     </span>
                   ) : null}
                 </div>
-                {legacySource?.content ? (
-                  <div className="max-h-[340px] overflow-hidden rounded-lg border border-slate-700">
+                {legacySnippet ? (
+                  <div className="min-w-0 rounded-lg">
                     <CodeViewer
-                      code={legacySource.content}
-                      filename={legacySource.name || screen?.name || 'legacy-source.cbl'}
+                      code={legacySnippet.snippet}
+                      filename={legacySource?.name || screen?.name || 'legacy-source.cbl'}
                       language="cobol"
+                      startLineNumber={legacySnippet.startLine}
+                      defaultWrapLines
                       highlightStartLine={selectedFinding?.sourceLocation?.startLine}
                       highlightEndLine={selectedFinding?.sourceLocation?.endLine}
+                      maxHeightClassName="max-h-[210px]"
                     />
                   </div>
                 ) : (
@@ -482,10 +595,17 @@ const ReviewFindingsContent: React.FC = () => {
                 )}
               </div>
 
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                  Generated code
-                </p>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                    Generated code
+                  </p>
+                  {targetLineRange && (
+                    <span className="rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-800">
+                      {targetLineRange}
+                    </span>
+                  )}
+                </div>
                 {generatedFiles.length > 1 && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {generatedFiles.map((file) => (
@@ -493,7 +613,7 @@ const ReviewFindingsContent: React.FC = () => {
                         key={file.relativePath}
                         type="button"
                         onClick={() => setSelectedGeneratedFilePath(file.relativePath)}
-                        className={`rounded-lg border px-2.5 py-1 text-xs font-mono ${
+                        className={`max-w-full text-left [overflow-wrap:anywhere] rounded-lg border px-2.5 py-1 text-xs font-mono ${
                           file.relativePath === selectedGeneratedFile?.relativePath
                             ? 'border-brand-300 bg-brand-50 font-semibold text-brand-700'
                             : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -504,20 +624,18 @@ const ReviewFindingsContent: React.FC = () => {
                     ))}
                   </div>
                 )}
-                <div className="mt-3">
+                <div className="mt-3 min-w-0">
                   {conversionResultQuery.isLoading ? (
                     <p className="rounded-lg border border-slate-200 p-4 text-sm text-slate-500">
                       Loading generated code…
                     </p>
-                  ) : selectedGeneratedFile ? (
+                  ) : selectedGeneratedFile && generatedSnippet ? (
                     <CodeViewer
-                      code={
-                        (selectedGeneratedFile.relativePath.toLowerCase().endsWith('.tsx') &&
-                         localStorage.getItem(`alsm_custom_code_${projectId}_${screenId}`)) ||
-                        selectedGeneratedFile.content
-                      }
+                      code={generatedSnippet.snippet}
                       filename={selectedGeneratedFile.relativePath}
                       language={selectedGeneratedFile.relativePath.toLowerCase().endsWith('.tsx') ? 'tsx' : 'java'}
+                      startLineNumber={generatedSnippet.startLine}
+                      defaultWrapLines
                       highlightStartLine={
                         locationMatchesSelectedFile
                           ? selectedFinding?.targetLocation?.startLine
@@ -528,6 +646,7 @@ const ReviewFindingsContent: React.FC = () => {
                           ? selectedFinding?.targetLocation?.endLine
                           : undefined
                       }
+                      maxHeightClassName="max-h-[240px]"
                     />
                   ) : (
                     <p className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
@@ -539,11 +658,14 @@ const ReviewFindingsContent: React.FC = () => {
             </aside>
           </div>
         );
+      }
     }
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-5rem)] flex-col space-y-6 bg-slate-50/30 pb-24">
+    <div className="flex min-h-[calc(100vh-5rem)] min-w-0 flex-col space-y-6 bg-slate-50/30 pb-40 sm:pb-32 lg:pb-24">
+      <PageHeader title={isCobol ? 'Review Results' : 'Validate'} />
+
       <ModernizationWorkflow
         workflowType={isCobol ? 'PROGRAMS' : 'SCREENS'}
         currentStep={isCobol ? 'review' : 'validation'}
@@ -565,11 +687,11 @@ const ReviewFindingsContent: React.FC = () => {
         }}
       />
 
-      <header className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-          <div>
+      <header className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
                 {isCobol ? 'Transpilation Review & Findings' : 'Validation & Human Review'}
               </h1>
 
@@ -588,7 +710,7 @@ const ReviewFindingsContent: React.FC = () => {
                 : 'AI-generated findings are advisory. Final review decisions are made by human reviewers.'}
             </p>
           </div>
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
             {isCobol && (
               <Button
                 variant="outline"
@@ -650,14 +772,45 @@ const ReviewFindingsContent: React.FC = () => {
         />
       )}
 
-      <div style={{ left: 'var(--sidebar-width, 15rem)' }} className="fixed bottom-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur px-6 lg:px-8 py-4 shadow-2xl transition-[left] duration-300">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 sm:flex-row">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+      {aiSuggestionFinding && (
+        <AiSuggestedFixModal
+          isOpen
+          onClose={() => setAiSuggestionFinding(null)}
+          projectId={projectId}
+          validationRunId={currentRun?.id}
+          finding={aiSuggestionFinding}
+          onDeliverableUpdated={() => {
+            conversionResultQuery.refetch();
+          }}
+        />
+      )}
+
+      <CodeContextModal
+        isOpen={codeModalOpen}
+        onClose={() => setCodeModalOpen(false)}
+        isCobol={isCobol}
+        finding={selectedFinding}
+        legacySource={legacySource}
+        fallbackSourceName={screen?.name}
+        generatedFiles={generatedFiles}
+        selectedGeneratedFile={selectedGeneratedFile}
+        onSelectGeneratedFile={(path) => setSelectedGeneratedFilePath(path)}
+        resolveFileContent={resolveGeneratedFileContent}
+        locationMatchesSelectedFile={locationMatchesSelectedFile}
+        onOpenFullInspector={() => {
+          setCodeModalOpen(false);
+          navigate(ROUTES.PROJECTS.RESULT(projectId, screenId));
+        }}
+      />
+
+      <div className="fixed bottom-0 left-0 lg:left-[var(--sidebar-width,15rem)] right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur px-4 sm:px-6 lg:px-8 py-3.5 shadow-2xl transition-[left] duration-300">
+        <div className="mx-auto flex max-w-7xl flex-col items-stretch justify-between gap-3 md:flex-row md:items-center">
+          <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-2 gap-y-1 text-xs font-semibold text-slate-700">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
             <span>{reviewedCount} of {findings.length} findings reviewed</span>
-            <span className="text-slate-400">Review decisions are saved automatically.</span>
+            <span className="font-normal text-slate-400">Review decisions are saved automatically.</span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center md:justify-end gap-2 sm:gap-3">
             <Button
               variant="outline"
               onClick={() => navigate(ROUTES.PROJECTS.HISTORY(projectId, screenId))}

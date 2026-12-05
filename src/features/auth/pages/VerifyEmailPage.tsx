@@ -189,7 +189,7 @@ export const VerifyEmailPage: React.FC = () => {
           </div>
         )}
 
-        {!isAuthenticated && <form onSubmit={handleSubmit} className="space-y-3">
+        {!isAuthenticated && <form noValidate onSubmit={handleSubmit} className="space-y-3">
           <Input
             label="WORK EMAIL"
             type="email"

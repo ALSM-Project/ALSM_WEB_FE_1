@@ -10,6 +10,7 @@ import { ROUTES } from '@/shared/constants/routes';
 import { Button } from '@/shared/ui/Button';
 import { StatusBadge } from '@/shared/ui/Badge';
 import { conversionTargetFor } from '../utils/conversionTarget';
+import { saveCobolStage } from '@/features/screens/utils/cobolStage';
 
 export const BulkConvertPage: React.FC = () => {
   const { projectId = 'proj-acme' } = useParams();
@@ -69,10 +70,18 @@ export const BulkConvertPage: React.FC = () => {
   const handleStartConversion = () => {
     bulkConvert.mutate(selectedIds, {
       // The list page follows the files sent here (Ready -> Processing -> Completed) on its own.
-      onSuccess: () =>
+      onSuccess: () => {
+        if (isCobol) {
+          saveCobolStage(projectId, 'CONVERT');
+          navigate(`${ROUTES.PROJECTS.SCREENS(projectId)}?stage=convert`, {
+            state: { startPolling: true, screenIds: selectedIds },
+          });
+          return;
+        }
         navigate(ROUTES.PROJECTS.SCREENS(projectId), {
           state: { startPolling: true, screenIds: selectedIds },
-        }),
+        });
+      },
     });
   };
 

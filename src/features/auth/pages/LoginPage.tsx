@@ -1,5 +1,5 @@
 import { localDestination } from '@/app/handoffUrl';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 
 import {
@@ -19,6 +19,8 @@ import { isMfaChallenge, type User } from '../types/auth';
 import { ROUTES } from '@/shared/constants/routes';
 import { env } from '@/shared/constants/env';
 import { ApiError } from '@/services/api/apiError';
+import { InlineFieldError } from '@/shared/ui/FormFeedback';
+import { normalizeApiError } from '@/shared/utils/normalizeApiError';
 import logo from '@/assets/logo.png';
 import alsm3dBg from '@/assets/alsm-3d-bg.jpg';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
@@ -67,6 +69,24 @@ export const LoginPage: React.FC = () => {
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [mfaError, setMfaError] = useState('');
+  const [touched, setTouched] = useState<{ email?: boolean; password?: boolean }>({});
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
+
+  const validateEmailField = (val: string): string => {
+    const trimmed = val.trim();
+    if (!trimmed) return 'Email is required.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return 'Enter a valid email address.';
+    return '';
+  };
+
+  const validatePasswordField = (val: string): string => {
+    if (!val) return 'Password is required.';
+    return '';
+  };
 
   useEffect(() => {
     try {
@@ -161,8 +181,20 @@ export const LoginPage: React.FC = () => {
     setError('');
     setUnverifiedEmail('');
 
-    if (!email.trim()) return setError('Please enter your work email');
-    if (!password) return setError('Please enter your password');
+    const nextEmailErr = validateEmailField(email);
+    const nextPasswordErr = validatePasswordField(password);
+    setEmailError(nextEmailErr);
+    setPasswordError(nextPasswordErr);
+    setTouched({ email: true, password: true });
+
+    if (nextEmailErr) {
+      emailRef.current?.focus();
+      return;
+    }
+    if (nextPasswordErr) {
+      passwordRef.current?.focus();
+      return;
+    }
 
     // Save the email preference before a successful login can navigate elsewhere.
     persistRememberedEmail(email);
@@ -176,13 +208,18 @@ export const LoginPage: React.FC = () => {
         return;
       }
       completeLoginNavigation(result, 'Unable to retrieve account information. Please try again.');
-    } catch (err: any) {
-      if (err instanceof ApiError && err.code === 'EMAIL_NOT_VERIFIED') {
+    } catch (err: unknown) {
+      const normalized = normalizeApiError(err);
+      if (normalized.code === 'EMAIL_NOT_VERIFIED') {
         setUnverifiedEmail(email.trim());
-      } else if (err?.code === 'EMAIL_NOT_VERIFIED' || err?.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
-        setUnverifiedEmail(email.trim());
+      } else if (
+        normalized.status === 401 ||
+        normalized.code === 'INVALID_CREDENTIALS' ||
+        normalized.code === 'UNAUTHORIZED'
+      ) {
+        setError('Invalid email or password. Please check your credentials and try again.');
       } else {
-        setError(toErrorMessage(err));
+        setError(normalized.message);
       }
     } finally {
       setLoading(false);
@@ -314,16 +351,19 @@ export const LoginPage: React.FC = () => {
               {error && (
                 <div
                   role="alert"
-                  className="mb-4 bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-start gap-2.5"
+                  className="mb-4 bg-rose-50 border border-rose-200 text-rose-800 px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-start gap-2.5"
                 >
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span className="flex-1">{error}</span>
+                  <div className="flex-1 space-y-0.5">
+                    <p className="font-bold text-rose-950">Unable to sign in</p>
+                    <p className="leading-relaxed">{error}</p>
+                  </div>
                 </div>
               )}
 
               {/* SECTION 2 — LOGIN FORM OR 2FA CHALLENGE */}
               {mfaToken ? (
-                <form onSubmit={handleMfaSubmit} className="space-y-4">
+                <form onSubmit={handleMfaSubmit} noValidate className="space-y-4">
                   <div>
                     <label
                       htmlFor="login-mfa-code"
@@ -342,14 +382,23 @@ export const LoginPage: React.FC = () => {
                         inputMode="text"
                         autoComplete="one-time-code"
                         autoFocus
-                        required
                         disabled={loading}
                         value={mfaCode}
-                        onChange={(e) => setMfaCode(e.target.value)}
+                        onChange={(e) => {
+                          setMfaCode(e.target.value);
+                          if (mfaError) setMfaError('');
+                        }}
+                        aria-invalid={Boolean(mfaError)}
+                        aria-describedby={mfaError ? 'login-mfa-error' : undefined}
                         placeholder="6-digit code or 10-character backup code"
-                        className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 placeholder:text-slate-500 hover:border-slate-300 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-colors disabled:opacity-60 shadow-xs"
+                        className={`w-full h-11 pl-10 pr-4 rounded-xl border bg-white text-sm text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-2 transition-colors disabled:opacity-60 shadow-xs ${
+                          mfaError
+                            ? 'border-rose-500 focus:border-rose-600 focus:ring-rose-500/20'
+                            : 'border-slate-200 hover:border-slate-300 focus:border-blue-600 focus:ring-blue-600/20'
+                        }`}
                       />
                     </div>
+                    <InlineFieldError id="login-mfa-error" message={mfaError} />
                   </div>
 
                   <button
@@ -384,7 +433,7 @@ export const LoginPage: React.FC = () => {
               ) : (
                 <>
                   {/* SECTION 2 — LOGIN FORM */}
-                  <form onSubmit={handleSubmit} className="space-y-4">
+                  <form onSubmit={handleSubmit} noValidate className="space-y-4">
                 {/* Field 1: Work Email */}
                 <div>
                   <label
@@ -399,17 +448,34 @@ export const LoginPage: React.FC = () => {
                       aria-hidden="true"
                     />
                     <input
+                      ref={emailRef}
                       id="login-email"
                       type="email"
                       autoComplete="email"
-                      required
                       disabled={loading}
                       value={email}
-                      onChange={(e) => handleEmailChange(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        handleEmailChange(val);
+                        if (emailError || touched.email) {
+                          setEmailError(validateEmailField(val));
+                        }
+                      }}
+                      onBlur={() => {
+                        setTouched((t) => ({ ...t, email: true }));
+                        setEmailError(validateEmailField(email));
+                      }}
+                      aria-invalid={Boolean(emailError)}
+                      aria-describedby={emailError ? 'login-email-error' : undefined}
                       placeholder="Enter your work email"
-                      className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 placeholder:text-slate-500 hover:border-slate-300 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-colors disabled:opacity-60 shadow-xs"
+                      className={`w-full h-11 pl-10 pr-4 rounded-xl border bg-white text-sm text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-2 transition-colors disabled:opacity-60 shadow-xs ${
+                        emailError
+                          ? 'border-rose-500 focus:border-rose-600 focus:ring-rose-500/20'
+                          : 'border-slate-200 hover:border-slate-300 focus:border-blue-600 focus:ring-blue-600/20'
+                      }`}
                     />
                   </div>
+                  <InlineFieldError id="login-email-error" message={emailError} />
                 </div>
 
                 {/* Field 2: Password */}
@@ -426,15 +492,31 @@ export const LoginPage: React.FC = () => {
                       aria-hidden="true"
                     />
                     <input
+                      ref={passwordRef}
                       id="login-password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="current-password"
-                      required
                       disabled={loading}
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setPassword(val);
+                        if (passwordError || touched.password) {
+                          setPasswordError(validatePasswordField(val));
+                        }
+                      }}
+                      onBlur={() => {
+                        setTouched((t) => ({ ...t, password: true }));
+                        setPasswordError(validatePasswordField(password));
+                      }}
+                      aria-invalid={Boolean(passwordError)}
+                      aria-describedby={passwordError ? 'login-password-error' : undefined}
                       placeholder="Enter your password"
-                      className="w-full h-11 pl-10 pr-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 placeholder:text-slate-500 hover:border-slate-300 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-colors disabled:opacity-60 shadow-xs"
+                      className={`w-full h-11 pl-10 pr-10 rounded-xl border bg-white text-sm text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-2 transition-colors disabled:opacity-60 shadow-xs ${
+                        passwordError
+                          ? 'border-rose-500 focus:border-rose-600 focus:ring-rose-500/20'
+                          : 'border-slate-200 hover:border-slate-300 focus:border-blue-600 focus:ring-blue-600/20'
+                      }`}
                     />
                     <button
                       type="button"
@@ -445,6 +527,7 @@ export const LoginPage: React.FC = () => {
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
+                  <InlineFieldError id="login-password-error" message={passwordError} />
                 </div>
 
                 {/* SECTION 3 — REMEMBER ME AND FORGOT PASSWORD */}

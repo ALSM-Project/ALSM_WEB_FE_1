@@ -123,7 +123,7 @@ export const ProjectOverviewPage: React.FC = () => {
       btnText: 'Upload Sources',
     },
     {
-      title: '2. Analyze & Prepare (Passes 1-2.4)',
+      title: '2. Analyze & Prepare ',
       desc: 'Project index, CICS normalization, preprocessing, AST parsing, symbol resolution, and CFG.',
       icon: Layers,
       link: ROUTES.PROJECTS.SCREENS(projectId),
@@ -137,14 +137,14 @@ export const ProjectOverviewPage: React.FC = () => {
       btnText: 'Inspect Mapping',
     },
     {
-      title: '4. Convert to Java (Pass 2.5)',
+      title: '4. Convert to Java',
       desc: 'Transpile divisions, statements, and SQL into Java Spring Boot components.',
       icon: Cpu,
       link: ROUTES.PROJECTS.SCREENS(projectId),
       btnText: 'Transpile to Java',
     },
     {
-      title: '5. Validate & Build (Pass 3)',
+      title: '5. Validate & Build ',
       desc: 'Assemble Spring Batch project scaffold and verify compilation with Maven build verification.',
       icon: ShieldCheck,
       link: ROUTES.PROJECTS.SCREENS(projectId),
