@@ -255,7 +255,7 @@ export const ProgramSwitcher: React.FC<ProgramSwitcherProps> = ({
               </div>
               <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
                 <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Target Architecture</span>
-                <span className="text-base font-bold text-blue-900 mt-0.5 block">Java 17 + Spring Boot</span>
+                <span className="text-base font-bold text-blue-900 mt-0.5 block">Java + Spring Boot</span>
                 <span className="text-[10px] text-blue-600 font-medium">Batch Job &amp; Tasklet Suite</span>
               </div>
               <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">

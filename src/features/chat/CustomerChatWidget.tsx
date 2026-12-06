@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/app/providers';
 import { apiClient } from '@/services/api/apiClient';
+import { tokenStore } from '@/services/api/tokenStore';
 import {
   formatFileSize,
   resolveAttachmentUrl,
@@ -339,6 +340,7 @@ export const CustomerChatWidget: React.FC = () => {
           ws?.send(
             JSON.stringify({
               type: 'JOIN',
+              token: tokenStore.getAccessToken(),
               role: 'CUSTOMER',
               userId: user?.id,
               userEmail: user?.email,

@@ -205,15 +205,15 @@ export const CustomerContractsPage: React.FC = () => {
       const res = await customerContractsService.startSigning(selected.contract.id);
       if (res.signerSessions?.[0]?.url) {
         window.open(res.signerSessions[0].url, '_blank', 'noopener,noreferrer');
-        setSigningFeedback('Trang ký điện tử đã được mở trong tab mới. Sau khi hoàn tất ký, quay lại đây để tải hồ sơ.');
+        setSigningFeedback('The e-signing page has opened in a new tab. Once signing is complete, return here to download the dossier.');
       } else {
-        setSigningFeedback('Yêu cầu ký trực tuyến đã được gửi. Bạn sẽ nhận được tin nhắn SMS OTP từ VNPT để hoàn tất ký kết.');
+        setSigningFeedback('Online signing request sent. You will receive an SMS OTP from VNPT to complete the signing.');
       }
       const updated = await customerContractsService.get(selected.contract.id);
       setSelected(updated);
       setContracts(await customerContractsService.list());
     } catch {
-      setError('Không thể khởi tạo luồng ký trực tuyến. Vui lòng kiểm tra lại điều kiện ký hoặc liên hệ hỗ trợ ALSM.');
+      setError('Unable to initialize the online signing flow. Please check the signing requirements or contact ALSM support.');
     } finally {
       setRealSigningLoading(false);
     }
@@ -324,14 +324,14 @@ export const CustomerContractsPage: React.FC = () => {
                           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
                             <div className="flex items-center gap-2">
                               <Smartphone className="h-4 w-4 shrink-0 text-blue-600" />
-                              <span>Bạn chưa xác minh số điện thoại người ký. Cần xác minh số điện thoại để đủ điều kiện ký trực tuyến.</span>
+                              <span>You have not verified your signer phone number yet. Phone verification is required for online signing.</span>
                             </div>
                             <button
                               type="button"
                               onClick={() => setPhoneModalOpen(true)}
                               className="shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
                             >
-                              Xác minh ngay
+                              Verify Now
                             </button>
                           </div>
                         )}
@@ -357,7 +357,7 @@ export const CustomerContractsPage: React.FC = () => {
                                   onClick={() => setPhoneModalOpen(true)}
                                   className="ml-1 font-semibold text-blue-600 underline hover:text-blue-800"
                                 >
-                                  (xác minh)
+                                  (verified)
                                 </button>
                               )}
                             </li>
@@ -391,10 +391,10 @@ export const CustomerContractsPage: React.FC = () => {
                             type="button"
                             onClick={() => void startRealSigning()}
                             disabled={realSigningLoading}
-                            className="ml-2 mt-3 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+                            className="ml-2 mt-3 inline-flex items-center gap-2 rounded-lg bg-[#244A70] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#1B3856] active:bg-[#13283E] disabled:opacity-50"
                           >
                             <ShieldCheck className="h-4 w-4" />
-                            {realSigningLoading ? 'Đang khởi tạo luồng ký...' : 'Ký hợp đồng trực tuyến'}
+                            {realSigningLoading ? 'Initializing signing flow...' : 'Sign Contract Online'}
                           </button>
                         )}
                         {signingFeedback && (
@@ -409,8 +409,8 @@ export const CustomerContractsPage: React.FC = () => {
                           <div className="mt-4 flex items-center gap-3 rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">
                             <RefreshCw className="h-5 w-5 animate-spin text-emerald-600" />
                             <div>
-                              <p className="font-semibold">Đã hoàn thành ký kết trên hệ thống VNPT!</p>
-                              <p className="text-xs text-emerald-700">Hệ thống đang tải và kiểm tra xác thực hồ sơ bằng chứng số. Trạng thái sẽ tự động cập nhật.</p>
+                              <p className="font-semibold">Contract signing completed on VNPT!</p>
+                              <p className="text-xs text-emerald-700">The system is downloading and verifying the digital evidence dossier. Status will update automatically.</p>
                             </div>
                           </div>
                         )}
@@ -418,8 +418,8 @@ export const CustomerContractsPage: React.FC = () => {
                           <div className="mt-4 flex items-center gap-3 rounded-lg border border-blue-300 bg-blue-50 p-4 text-sm text-blue-900">
                             <ShieldCheck className="h-5 w-5 text-blue-600" />
                             <div>
-                              <p className="font-semibold">Tiến trình ký trực tuyến đang hoạt động</p>
-                              <p className="text-xs text-blue-700">{signingFeedback || 'Vui lòng kiểm tra mã xác thực OTP gửi qua số điện thoại để hoàn tất chữ ký điện tử.'}</p>
+                              <p className="font-semibold">Online signing session is active</p>
+                              <p className="text-xs text-blue-700">{signingFeedback || 'Please check the OTP verification code sent to your phone to complete the e-signature.'}</p>
                             </div>
                           </div>
                         )}

@@ -117,6 +117,11 @@ describe('ExportCodePage', () => {
     const selectReadyBtn = screen.getByRole('button', { name: /Select Ready/i });
     fireEvent.click(selectReadyBtn);
 
+    const javaSelect = screen.queryByDisplayValue('-- Select Java Version --');
+    if (javaSelect) {
+      fireEvent.change(javaSelect, { target: { value: 'java-17' } });
+    }
+
     const downloadButtons = screen.getAllByRole('button', { name: /Generate & Download Bundle/i });
     downloadButtons.forEach((btn) => {
       expect(btn).not.toBeDisabled();

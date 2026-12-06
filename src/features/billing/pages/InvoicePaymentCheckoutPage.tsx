@@ -390,7 +390,7 @@ export const InvoicePaymentCheckoutPage: React.FC = () => {
                     href={getWeb3HandoffUrl(web3PortalUrl)}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition"
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#244A70] hover:bg-[#1B3856] active:bg-[#13283E] text-white font-bold text-sm shadow-md transition"
                   >
                     Open Web 3 Partner Portal
                     <ArrowRight className="w-4 h-4" />

@@ -71,7 +71,7 @@ function getFallbackCobolSource(screenName: string): string {
   return `      *****************************************************************
       * PROGRAM NAME: ${clean}.cbl
       * DESCRIPTION:  COBOL Core Business Module for ${clean}
-      * ARCHITECTURE: IBM Enterprise COBOL for z/OS -> Java 17 + Spring Boot
+      * ARCHITECTURE: IBM Enterprise COBOL for z/OS -> Java + Spring Boot
       *****************************************************************
        IDENTIFICATION DIVISION.
        PROGRAM-ID. ${clean}.
@@ -692,7 +692,7 @@ export const ResultInspectionPage: React.FC = () => {
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-600 text-xs font-semibold">
                     <th className="py-2.5 px-4">COBOL Legacy Construct</th>
-                    <th className="py-2.5 px-4">Java 17 + Spring Boot Equivalent</th>
+                    <th className="py-2.5 px-4">Java + Spring Boot Equivalent</th>
                     <th className="py-2.5 px-4">Generated Target File</th>
                     <th className="py-2.5 px-4">Architectural Benefit</th>
                   </tr>
@@ -905,7 +905,7 @@ export const ResultInspectionPage: React.FC = () => {
                     size="sm"
                     onClick={handleSaveFileContent}
                     disabled={isSavingCode}
-                    className="text-xs space-x-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold h-8"
+                    className="text-xs space-x-1 bg-[#244A70] hover:bg-[#1B3856] active:bg-[#13283E] text-white font-semibold h-8"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>{isSavingCode ? 'Saving...' : 'Save & Update'}</span>
