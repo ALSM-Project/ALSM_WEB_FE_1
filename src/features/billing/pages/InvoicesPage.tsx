@@ -383,7 +383,7 @@ export const InvoicesPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => navigate(`/billing/invoices/${inv.id}/pay`)}
-                              className="px-2 py-1 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-semibold flex items-center gap-1 shadow-sm transition"
+                              className="px-2 py-1 text-xs bg-[#244A70] hover:bg-[#1B3856] active:bg-[#13283E] text-white rounded-md font-semibold flex items-center gap-1 shadow-sm transition"
                               title="Pay now via QR / Bank Transfer"
                             >
                               <CreditCard className="w-3.5 h-3.5" />
@@ -566,7 +566,7 @@ export const InvoicesPage: React.FC = () => {
                       setSelectedInvoice(null);
                       navigate(`/billing/invoices/${id}/pay`);
                     }}
-                    className="flex items-center gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                    className="flex items-center gap-1.5 text-xs bg-[#244A70] hover:bg-[#1B3856] active:bg-[#13283E] text-white font-bold"
                   >
                     <CreditCard className="w-4 h-4" />
                     QR Payment

@@ -31,7 +31,7 @@ export const WORKSPACE_METADATA = {
     title: 'Programs Workspace',
     badgeLabel: 'COBOL → Java',
     sourceLabel: 'COBOL',
-    targetFramework: 'Java 17 + Spring Boot',
+    targetFramework: 'Java + Spring Boot',
     itemNoun: 'program',
     itemNounPlural: 'programs',
   },

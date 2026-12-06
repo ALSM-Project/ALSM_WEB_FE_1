@@ -55,7 +55,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
     setError('');
     const normalized = normalizePhone(phone);
     if (!/^\+84\d{9,10}$/.test(normalized)) {
-      setError('Vui lòng nhập số điện thoại hợp lệ (VD: 0912345678 hoặc +84912345678).');
+      setError('Please enter a valid phone number (e.g., 0912345678 or +84912345678).');
       return;
     }
 
@@ -66,11 +66,11 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
         setStep('OTP');
         setCooldown(res.retryAfterSeconds || 60);
       } else {
-        setError(`Vui lòng chờ ${res.retryAfterSeconds} giây trước khi yêu cầu lại.`);
+        setError(`Please wait ${res.retryAfterSeconds} seconds before requesting again.`);
         setCooldown(res.retryAfterSeconds);
       }
     } catch (err: unknown) {
-      const msg = (err as { message?: string })?.message || 'Không thể gửi mã OTP. Vui lòng thử lại sau.';
+      const msg = (err as { message?: string })?.message || 'Unable to send OTP code. Please try again later.';
       setError(msg);
     } finally {
       setLoading(false);
@@ -81,7 +81,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
     if (e) e.preventDefault();
     setError('');
     if (!/^\d{6}$/.test(code.trim())) {
-      setError('Mã OTP phải gồm đúng 6 chữ số.');
+      setError('OTP code must be exactly 6 digits.');
       return;
     }
 
@@ -97,7 +97,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
         }, 1500);
       }
     } catch (err: unknown) {
-      const msg = (err as { message?: string })?.message || 'Mã OTP không chính xác hoặc đã hết hạn.';
+      const msg = (err as { message?: string })?.message || 'Invalid or expired OTP code.';
       setError(msg);
     } finally {
       setLoading(false);
@@ -105,14 +105,14 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Xác minh số điện thoại người ký" maxWidth="md">
+    <Modal isOpen={isOpen} onClose={onClose} title="Verify Signer Phone Number" maxWidth="md">
       <div className="space-y-4 p-1">
         {step === 'PHONE' && (
           <form noValidate onSubmit={handleRequestOtp} className="space-y-4">
             <div className="flex items-center gap-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
               <Smartphone className="h-5 w-5 shrink-0 text-blue-600" />
               <span>
-                Theo quy định, người ký hợp đồng cần xác minh số điện thoại di động chính chủ qua mã OTP trước khi tiến hành ký điện tử.
+                By regulation, contract signers must verify their mobile phone number via OTP before proceeding with electronic signing.
               </span>
             </div>
 
@@ -125,7 +125,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
 
             <div>
               <label htmlFor="phone-input" className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
-                Số điện thoại di động
+                Mobile Phone Number
               </label>
               <div className="mt-1">
                 <Input
@@ -138,15 +138,15 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                   autoFocus
                 />
               </div>
-              <p className="mt-1 text-xs text-slate-500">Mã xác thực OTP gồm 6 chữ số sẽ được gửi qua tin nhắn SMS.</p>
+              <p className="mt-1 text-xs text-slate-500">A 6-digit OTP verification code will be sent via SMS.</p>
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>
-                Hủy
+                Cancel
               </Button>
               <Button type="submit" disabled={loading || !phone.trim()}>
-                {loading ? 'Đang gửi...' : 'Gửi mã OTP'}
+                {loading ? 'Sending...' : 'Send OTP Code'}
                 <ArrowRight className="ml-1.5 h-4 w-4" />
               </Button>
             </div>
@@ -156,14 +156,14 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
         {step === 'OTP' && (
           <form noValidate onSubmit={handleVerifyOtp} className="space-y-4">
             <div className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
-              Mã xác thực gồm 6 chữ số đã được gửi tới số{' '}
+              A 6-digit verification code has been sent to{' '}
               <strong className="text-slate-900">{normalizePhone(phone)}</strong>.{' '}
               <button
                 type="button"
                 onClick={() => { setStep('PHONE'); setError(''); }}
                 className="text-blue-600 underline hover:text-blue-800"
               >
-                Đổi số khác
+                Change number
               </button>
             </div>
 
@@ -176,7 +176,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
 
             <div>
               <label htmlFor="otp-input" className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
-                Nhập mã OTP (6 số)
+                Enter OTP Code (6 digits)
               </label>
               <div className="mt-1">
                 <Input
@@ -200,15 +200,15 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                 disabled={cooldown > 0 || loading}
                 className="text-xs font-medium text-blue-600 hover:text-blue-800 disabled:text-slate-400"
               >
-                {cooldown > 0 ? `Gửi lại sau (${cooldown}s)` : 'Gửi lại mã OTP'}
+                {cooldown > 0 ? `Resend in (${cooldown}s)` : 'Resend OTP Code'}
               </button>
 
               <div className="flex gap-2">
                 <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>
-                  Hủy
+                  Cancel
                 </Button>
                 <Button type="submit" disabled={loading || code.trim().length !== 6}>
-                  {loading ? 'Đang xác thực...' : 'Xác minh'}
+                  {loading ? 'Verifying...' : 'Verify'}
                 </Button>
               </div>
             </div>
@@ -218,8 +218,8 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
         {step === 'SUCCESS' && (
           <div className="py-6 text-center">
             <CheckCircle className="mx-auto h-12 w-12 text-emerald-500 animate-bounce" />
-            <h3 className="mt-3 text-lg font-bold text-slate-900">Xác minh số điện thoại thành công!</h3>
-            <p className="mt-1 text-sm text-slate-600">Quyền ký hợp đồng của bạn đã được kích hoạt.</p>
+            <h3 className="mt-3 text-lg font-bold text-slate-900">Phone Number Verified Successfully!</h3>
+            <p className="mt-1 text-sm text-slate-600">Your contract signing permission has been activated.</p>
           </div>
         )}
       </div>
