@@ -10,7 +10,7 @@ import { Input } from '@/shared/ui/Input';
 import { Button } from '@/shared/ui/Button';
 import { LiveTsxRenderer } from '../components/LiveTsxRenderer';
 import { CodeEditor } from '../components/CodeEditor';
-import { isDisplayableCodeFile } from '../utils/screenGenerator';
+import { isDisplayableCodeFile, findMatchingCodeFile, findMatchingMetadataFile } from '../utils/screenGenerator';
 import { conversionKeys } from '../queries/conversionKeys';
 import { validationKeys } from '../queries/validationKeys';
 import { projectService } from '@/features/projects/services/project.service';
@@ -76,12 +76,17 @@ export const FieldMappingPage: React.FC = () => {
       setMappingsLoading(false);
     });
 
-    conversionService.getLatestConversion(projectId, screenId).then((job) => {
+    Promise.all([
+      conversionService.getLatestConversion(projectId, screenId),
+      conversionService.getScreenById(screenId).catch(() => null),
+    ]).then(([job, screenData]) => {
       if (cancelled || !job) return;
+      const targetScreenName = screenData?.name || screenId;
       conversionService.getConversionResult(job.id).then((result) => {
         if (cancelled) return;
-        const tsxFile = result.files.find(
-          (f) => f.relativePath.endsWith('.tsx') && isDisplayableCodeFile(f.relativePath),
+        const tsxFile = findMatchingCodeFile(
+          result.files.filter((f) => f.relativePath.endsWith('.tsx') && isDisplayableCodeFile(f.relativePath)),
+          targetScreenName,
         );
         if (tsxFile) {
           setCodeFilename(tsxFile.relativePath);
@@ -89,12 +94,7 @@ export const FieldMappingPage: React.FC = () => {
           const cachedCode = localStorage.getItem(`alsm_custom_code_${projectId}_${screenId}`);
           setTsxCode(cachedCode || tsxFile.content);
         }
-        const jsonFile = result.files.find(
-          (f) =>
-            f.relativePath.endsWith('.model.json') ||
-            f.relativePath.endsWith('.metadata.json') ||
-            f.relativePath.endsWith('.json')
-        );
+        const jsonFile = findMatchingMetadataFile(result.files, targetScreenName);
         if (jsonFile?.content) {
           try {
             const raw = JSON.parse(jsonFile.content);
