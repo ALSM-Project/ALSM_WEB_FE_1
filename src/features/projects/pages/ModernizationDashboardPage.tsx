@@ -192,7 +192,17 @@ export const ModernizationDashboardPage: React.FC = () => {
 
   const storageUsedGb = usageStats?.storage?.usedGb ?? 0;
   const storageMaxGb = usageStats?.storage?.maxGb ?? -1;
-  const storageUsagePct = storageMaxGb === -1 ? 0 : Math.min(100, Math.round((storageUsedGb / storageMaxGb) * 100));
+  const storageUsagePct =
+    storageMaxGb === -1 || storageUsedGb <= 0
+      ? 0
+      : Math.max(1, Math.min(100, Math.round((storageUsedGb / storageMaxGb) * 100)));
+  const formatStorageUsed = (gb: number): string => {
+    if (gb <= 0) return '0 GB';
+    const mb = gb * 1024;
+    if (mb < 1) return `${Math.max(1, Math.round(mb * 1024))} KB`;
+    if (gb < 0.1) return `${mb.toFixed(2)} MB`;
+    return `${gb.toFixed(2)} GB`;
+  };
 
   // ─── 2. Contract Status Resolution ─────────────────────────────────────────
   const contractStatusInfo = useMemo(() => {
@@ -651,7 +661,7 @@ export const ModernizationDashboardPage: React.FC = () => {
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-[#475569] font-medium">Storage Usage</span>
                   <span className="font-bold text-[#0F172A] font-mono">
-                    {storageUsedGb} / {storageMaxGb === -1 ? 'Unlimited' : `${storageMaxGb} GB`}
+                    {formatStorageUsed(storageUsedGb)} / {storageMaxGb === -1 ? 'Unlimited' : `${storageMaxGb} GB`}
                   </span>
                 </div>
                 <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
