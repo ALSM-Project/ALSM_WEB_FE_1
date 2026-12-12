@@ -1,3 +1,4 @@
+import { ContractBillingPanel } from '../components/ContractBillingPanel';
 import { fragmentHandoff, workspaceOrigin } from '@/app/handoffUrl';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -190,10 +191,10 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
 
   // Auto redirect countdown to Web 3
   useEffect(() => {
-    if (isPaymentVerified && redirectCountdown === null) {
+    if (!contract?.billingTerms && isPaymentVerified && redirectCountdown === null) {
       setRedirectCountdown(3);
     }
-  }, [isPaymentVerified, redirectCountdown]);
+  }, [isPaymentVerified, redirectCountdown, contract?.billingTerms]);
 
   useEffect(() => {
     if (redirectCountdown === null) return;
@@ -618,7 +619,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
             <div>
               <h3 className="text-base font-bold text-amber-950">Contract Signed — Awaiting Invoice Payment</h3>
               <p className="text-sm text-amber-800 mt-0.5">
-                Contract has been electronically signed. Please settle the invoice using the bank transfer or QR code on the right panel within 72 hours to activate service.
+                {contract.billingTerms ? 'Review the payment conditions in the signed schedule to activate service.' : 'Use the bank transfer or QR code within the invoice payment window to activate service.'}
               </p>
             </div>
           </div>
@@ -1018,6 +1019,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
         {/* Right Column: Invoice Details & QR Payment Section (5 Cols) - ALWAYS ACTIVE */}
         <div className="lg:col-span-5 space-y-6">
               {/* Card 1: Invoice Details */}
+              {contract.billingTerms ? <ContractBillingPanel contractId={contract.id || contractId!} /> : (<>
               <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -1230,6 +1232,8 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                   </>
                 )}
               </div>
+              </>
+              )}
 
             
         </div>

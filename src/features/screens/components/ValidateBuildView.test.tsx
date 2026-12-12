@@ -110,9 +110,11 @@ describe('ValidateBuildView Stage 4 AI Code Validator', () => {
     await waitFor(() => {
       expect(validationService.triggerAiValidation).toHaveBeenCalledWith('proj-1', 'job-1');
       expect(validationService.triggerAiValidation).toHaveBeenCalledWith('proj-1', 'job-2');
-      expect(screen.getByText(/Completed · 2 finding\(s\)/i)).toBeInTheDocument();
+      expect(screen.getByText('Validation Issues Found · 2')).toBeInTheDocument();
     });
 
+    expect(screen.getByText('Build Not Executed')).toBeInTheDocument();
+    expect(screen.queryByText(/BUILD SUCCESS|EXIT CODE 0/i)).not.toBeInTheDocument();
     expect(onProceedToReview).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: /Proceed to Review Results/i }));
