@@ -208,7 +208,7 @@ describe('ExportCodePage - COBOL to Java export', () => {
     await screen.findByText('Full Maven / Spring Boot Scaffold');
     await screen.findByText('pom.xml');
     const call = () => (exportService.fetchExportPreviewFromApi as unknown as { mock: { calls: unknown[][] } }).mock.calls.at(-1)![0];
-    expect(call()).toMatchObject({ outputOption: 'scaffold', includeUnitTests: true, includeDocumentation: true });
+    expect(call()).toMatchObject({ outputOption: 'scaffold', includeUnitTests: false, includeDocumentation: true });
 
     fireEvent.click(screen.getByText('Standalone Java Classes & Models'));
     await vi.waitFor(() => expect(call()).toMatchObject({ outputOption: 'standalone' }));

@@ -14,6 +14,10 @@ vi.mock('../services/billing.service', () => ({
   },
 }));
 
+vi.mock('@/services/api/apiClient', () => ({
+  apiClient: { get: vi.fn(() => new Promise(() => {})), post: vi.fn() },
+}));
+
 const mockUnsignedContract = {
   id: 'ctr-001',
   contractNumber: 'ALSM-CTR-2026-C477',
@@ -245,5 +249,45 @@ describe('ContractDetailPage', () => {
       'ctr-001',
       'ALSM-CTR-2026-C477'
     );
+  });
+
+  describe('payment schedule contracts', () => {
+    const scheduleContract = (overrides: Record<string, unknown>) => ({
+      ...mockSignedContract,
+      billingTerms: { mode: 'INSTALLMENT' },
+      contractStatus: 'Signed',
+      status: 'Signed',
+      paymentStatus: 'Pending Payment',
+      activationStatus: 'NOT_ELIGIBLE',
+      invoice: { ...mockSignedContract.invoice, status: 'ISSUED' },
+      web3Activation: { web3PortalUrl: 'http://localhost:3003' },
+      ...overrides,
+    });
+    const show = () =>
+      render(
+        <MemoryRouter initialEntries={['/contracts/ctr-001']}>
+          <Routes><Route path="/contracts/:contractId" element={<ContractDetailPage />} /></Routes>
+        </MemoryRouter>,
+      );
+
+    it('starts the Web 3 redirect once the activation payment is confirmed while the customer waits', async () => {
+      vi.mocked(billingService.getContractDetail)
+        .mockResolvedValueOnce(scheduleContract({}))
+        .mockResolvedValue(scheduleContract({ status: 'ACTIVE', contractStatus: 'ACTIVE', activationStatus: 'COMPLETED' }));
+      show();
+      await screen.findAllByText(/ALSM-CTR-2026-C477/);
+      expect(screen.queryByText(/Redirecting automatically/)).not.toBeInTheDocument();
+      expect(await screen.findByText(/Redirecting automatically/, {}, { timeout: 6000 })).toBeInTheDocument();
+    }, 10000);
+
+    it('does not redirect when an already active contract is opened later', async () => {
+      vi.mocked(billingService.getContractDetail).mockResolvedValue(
+        scheduleContract({ status: 'ACTIVE', contractStatus: 'ACTIVE', activationStatus: 'COMPLETED' }),
+      );
+      show();
+      await screen.findAllByText(/ALSM-CTR-2026-C477/);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(screen.queryByText(/Redirecting automatically/)).not.toBeInTheDocument();
+    });
   });
 });
