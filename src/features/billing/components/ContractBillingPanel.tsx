@@ -45,11 +45,13 @@ export function ContractBillingPanel({ contractId, after }: {
       setError('Payment information is unavailable or you do not have access.');
     }
   }, [base]);
+  // Refresh quickly while a payment is due so a paid stage shows up within seconds.
+  const awaitingPayment = (overview?.currentlyDueVnd ?? 0) > 0;
   useEffect(() => {
     void refresh();
-    const interval = window.setInterval(() => { void refresh(); }, 15_000);
+    const interval = window.setInterval(() => { void refresh(); }, awaitingPayment ? 3_000 : 15_000);
     return () => window.clearInterval(interval);
-  }, [refresh]);
+  }, [refresh, awaitingPayment]);
   const submit = async () => {
     if (!decision || busy) return;
     setBusy(true);

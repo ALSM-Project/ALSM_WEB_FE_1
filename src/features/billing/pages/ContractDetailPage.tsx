@@ -189,12 +189,24 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
 
   const web3PortalUrl = workspaceOrigin(contract?.web3Activation?.web3PortalUrl);
 
+  // Payment-schedule contracts open Web 3 once the activation stage is paid. Redirect only
+  // when this page saw the contract waiting first, so reopening an active contract later
+  // still lets the customer read it.
+  const isScheduleActivated = Boolean(
+    contract?.billingTerms && (rawActivationStatus === 'COMPLETED' || rawContractStatus === 'ACTIVE'),
+  );
+  const sawPendingActivationRef = useRef(false);
+  useEffect(() => {
+    if (contract?.billingTerms && !isScheduleActivated) sawPendingActivationRef.current = true;
+  }, [contract?.billingTerms, isScheduleActivated]);
+
   // Auto redirect countdown to Web 3
   useEffect(() => {
-    if (!contract?.billingTerms && isPaymentVerified && redirectCountdown === null) {
-      setRedirectCountdown(3);
-    }
-  }, [isPaymentVerified, redirectCountdown, contract?.billingTerms]);
+    if (redirectCountdown !== null) return;
+    const legacyPaid = !contract?.billingTerms && isPaymentVerified;
+    const scheduleJustActivated = isScheduleActivated && sawPendingActivationRef.current;
+    if (legacyPaid || scheduleJustActivated) setRedirectCountdown(3);
+  }, [isPaymentVerified, isScheduleActivated, redirectCountdown, contract?.billingTerms]);
 
   useEffect(() => {
     if (redirectCountdown === null) return;
@@ -225,14 +237,14 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
   useEffect(() => {
     if (!contract) return;
     // Stop polling if already verified and active
-    if (isPaymentVerified) return;
+    if (contract.billingTerms ? isScheduleActivated : isPaymentVerified) return;
 
     const interval = setInterval(() => {
       fetchContract(true);
     }, 3000);
 
     return () => clearInterval(interval);
-  }, [contractId, isPaymentVerified, contract?.status, contract?.paymentStatus]);
+  }, [contractId, isPaymentVerified, isScheduleActivated, contract?.status, contract?.paymentStatus]);
 
   // Notify when payment gets verified dynamically
   useEffect(() => {
@@ -575,7 +587,8 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
             </a>
           </div>
 
-          {/* Automatic Redirection Countdown Banner */}
+          {/* Automatic Redirection Countdown Banner (only while a redirect is pending) */}
+          {redirectCountdown !== null && (
           <div className="bg-white border border-[#DCE3EC] rounded-xl p-3.5 flex items-center justify-between flex-wrap sm:flex-nowrap gap-3 text-xs shadow-2xs">
             <div className="flex items-center gap-2.5 text-[#14263F]">
               <span className="inline-block w-2 h-2 rounded-full bg-[#244A70]" />
@@ -592,6 +605,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
               <ArrowRight className="w-3.5 h-3.5" />
             </a>
           </div>
+          )}
         </div>
       ) : isPaymentSubmitted ? (
         <div className="bg-purple-50 border border-purple-200 rounded-2xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">

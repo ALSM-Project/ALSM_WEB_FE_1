@@ -14,8 +14,8 @@ function makeFile(name: string, sizeBytes = 100): File {
 }
 
 describe('resilientUpload engine', () => {
-  it('partitions 25 files into bounded batches of max 10 files and max 5MB', () => {
-    const items = Array.from({ length: 25 }, (_, i) => ({
+  it('partitions files into bounded batches of max MAX_FILES_PER_BATCH files and max 5MB', () => {
+    const items = Array.from({ length: MAX_FILES_PER_BATCH * 2 + 5 }, (_, i) => ({
       clientFileId: `c-${i}`,
       file: makeFile(`FILE${i}.bms`, 1024),
     }));
@@ -96,7 +96,7 @@ describe('resilientUpload engine', () => {
   });
 
   it('preserves succeeded batches when another batch fails with 400 parse/validation error', async () => {
-    const items = Array.from({ length: 12 }, (_, i) => ({
+    const items = Array.from({ length: MAX_FILES_PER_BATCH + 2 }, (_, i) => ({
       clientFileId: `c-${i}`,
       file: makeFile(`F${i}.bms`, 100),
     }));
@@ -115,10 +115,10 @@ describe('resilientUpload engine', () => {
       onOverallProgress: () => {},
     });
 
-    expect(result.succeededIds).toHaveLength(10);
+    expect(result.succeededIds).toHaveLength(MAX_FILES_PER_BATCH);
     expect(result.failedIds).toHaveLength(2);
     expect(stateMap.get('c-0')).toBe('COMPLETED');
-    expect(stateMap.get('c-10')).toBe('PARSE_FAILED');
+    expect(stateMap.get(`c-${MAX_FILES_PER_BATCH}`)).toBe('PARSE_FAILED');
   });
 
   it('supports AbortController cancellation and marks remaining files CANCELLED', async () => {
