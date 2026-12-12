@@ -144,11 +144,11 @@ export const ProjectOverviewPage: React.FC = () => {
       btnText: 'Transpile to Java',
     },
     {
-      title: '5. Validate & Build ',
-      desc: 'Assemble Spring Batch project scaffold and verify compilation with Maven build verification.',
+      title: '5. Validate Conversion ',
+      desc: 'Run AI validation on converted programs and review the findings.',
       icon: ShieldCheck,
       link: ROUTES.PROJECTS.SCREENS(projectId),
-      btnText: 'Validate & Build',
+      btnText: 'Validate Conversion',
     },
     {
       title: '6. Review Results & Findings',
