@@ -148,7 +148,7 @@ export const ContractSigningPage: React.FC = () => {
           {isBothSigned ? (
             <Button
               variant="primary"
-              className="bg-[#244A70] hover:bg-[#1B3856] active:bg-[#13283E] text-white flex items-center gap-2"
+              className="bg-primary hover:bg-primary-hover active:bg-primary-active text-white flex items-center gap-2"
               onClick={() => navigate(`/billing/contracts/${contract.id || contractId}/pay`)}
             >
               Pay Invoice & Activate
@@ -188,7 +188,7 @@ export const ContractSigningPage: React.FC = () => {
           </div>
           <Button
             variant="primary"
-            className="bg-[#244A70] hover:bg-[#1B3856] active:bg-[#13283E] text-white whitespace-nowrap self-center"
+            className="bg-primary hover:bg-primary-hover active:bg-primary-active text-white whitespace-nowrap self-center"
             onClick={() => navigate(`/billing/contracts/${contract.id || contractId}/pay`)}
           >
             Pay Now
@@ -434,7 +434,7 @@ export const ContractSigningPage: React.FC = () => {
                     type="submit"
                     variant="primary"
                     disabled={isSubmitting || !agreed}
-                    className="bg-[#244A70] hover:bg-[#1B3856] active:bg-[#13283E] text-white px-6 py-2.5 flex items-center gap-2 font-bold shadow-md"
+                    className="bg-primary hover:bg-primary-hover active:bg-primary-active text-white px-6 py-2.5 flex items-center gap-2 font-bold shadow-md"
                   >
                     {isSubmitting ? (
                       <>

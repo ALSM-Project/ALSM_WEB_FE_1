@@ -157,7 +157,7 @@ export const MethodMappingPage: React.FC = () => {
             onClick={handleSave}
             isLoading={saving}
             disabled={loading || !hasGeneratedCode || invalidNames.length > 0}
-            className="space-x-1.5 text-xs font-semibold bg-[#244A70] hover:bg-[#1B3856]"
+            className="space-x-1.5 text-xs font-semibold bg-primary hover:bg-primary-hover"
           >
             <Save className="w-4 h-4" />
             <span>Save Mapping</span>

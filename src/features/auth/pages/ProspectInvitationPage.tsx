@@ -112,7 +112,7 @@ export const ProspectInvitationPage: React.FC = () => {
               <Button type="submit" className="w-full" isLoading={submitting}>Create ALSM account</Button>
             </form>
             <div className="border-t border-slate-200 pt-3 text-center text-sm text-slate-600">
-              Already have an account? <button type="button" onClick={goToSignIn} className="font-semibold text-blue-700 hover:underline">Sign in and accept invitation</button>
+              Already have an account? <button type="button" onClick={goToSignIn} className="font-semibold text-link hover:underline">Sign in and accept invitation</button>
             </div>
           </>
         )}

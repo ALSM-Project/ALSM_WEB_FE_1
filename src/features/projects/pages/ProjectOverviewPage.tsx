@@ -97,7 +97,7 @@ export const ProjectOverviewPage: React.FC = () => {
         <div className="pt-2 flex items-center justify-center space-x-3">
           <Button
             onClick={() => navigate(ROUTES.PROJECTS.LIST)}
-            className="bg-[#244A70] hover:bg-[#1B3856] text-white text-xs font-bold px-4 py-2"
+            className="bg-primary hover:bg-primary-hover text-white text-xs font-bold px-4 py-2"
           >
             Back to Projects List
           </Button>
@@ -243,7 +243,7 @@ export const ProjectOverviewPage: React.FC = () => {
           <div className="flex items-center space-x-2 shrink-0">
             <Button
               onClick={() => navigate(ROUTES.PROJECTS.UPLOAD(projectId))}
-              className="bg-[#244A70] hover:bg-[#1B3856] text-white text-xs font-bold space-x-1.5 shadow-2xs"
+              className="bg-primary hover:bg-primary-hover text-white text-xs font-bold space-x-1.5 shadow-2xs"
             >
               <Upload className="w-4 h-4" />
               <span>{isCobol ? 'Upload COBOL Sources' : 'Upload Legacy Source'}</span>
@@ -272,7 +272,7 @@ export const ProjectOverviewPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate(ROUTES.PROJECTS.SCREENS(projectId))}
-            className="bg-[#F7F9FC] border border-[#D9E2EC] hover:border-[#244A70] p-3 rounded-xl text-center cursor-pointer transition-all hover:scale-[1.02] shadow-2xs"
+            className="bg-[#F7F9FC] border border-[#D9E2EC] hover:border-brand-accent p-3 rounded-xl text-center cursor-pointer transition-all hover:scale-[1.02] shadow-2xs"
             title={isCobol ? 'Click to view all programs' : 'Click to view all screens'}
           >
             <div className="text-xs font-semibold text-[#6B778C]">{isCobol ? 'Total Programs' : 'Total Screens'}</div>
@@ -337,7 +337,6 @@ export const ProjectOverviewPage: React.FC = () => {
       <div className="bg-white border border-[#D9E2EC] rounded-2xl p-6 shadow-2xs space-y-4">
         <div>
           <h2 className="text-base font-bold text-[#091E42]">Modernization Golden Path</h2>
-          <p className="text-xs text-[#6B778C]">Step-by-step legacy conversion modules in this workspace</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

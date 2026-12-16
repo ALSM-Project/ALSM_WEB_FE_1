@@ -559,9 +559,9 @@ export const CustomerChatWidget: React.FC = () => {
             onClick={handleBtnClick}
             aria-label="Open support chat"
             title="Drag to move • Click to chat"
-            className={`group relative flex items-center justify-center w-13 h-13 sm:w-14 sm:h-14 bg-[#244A70] hover:bg-[#1B3856] active:bg-[#13283E] text-white rounded-full shadow-lg hover:shadow-xl ${
+            className={`group relative flex items-center justify-center w-13 h-13 sm:w-14 sm:h-14 bg-primary hover:bg-primary-hover active:bg-primary-active text-white rounded-full shadow-lg hover:shadow-xl ${
               isBtnDragging ? 'cursor-grabbing scale-105 ring-2 ring-white/50' : 'cursor-grab hover:scale-105'
-            } transition-transform duration-150 border border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#244A70]/50 focus-visible:ring-offset-2 select-none touch-none`}
+            } transition-transform duration-150 border border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:ring-offset-2 select-none touch-none`}
           >
             <span className="hidden sm:inline-flex items-center absolute right-full mr-3 px-3 py-1.5 bg-slate-900/90 backdrop-blur-xs text-white text-xs font-semibold rounded-lg shadow-md pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 whitespace-nowrap">
               Chat with Team
@@ -667,7 +667,7 @@ export const CustomerChatWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsMinimized(true)}
-                className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-400"
+                className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus"
                 title="Minimize chat"
                 aria-label="Minimize chat"
               >
@@ -679,7 +679,7 @@ export const CustomerChatWidget: React.FC = () => {
                   setIsOpen(false);
                   setIsMinimized(false);
                 }}
-                className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-400"
+                className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus"
                 title="Close chat"
                 aria-label="Close chat"
               >
@@ -920,7 +920,7 @@ export const CustomerChatWidget: React.FC = () => {
                 e.preventDefault();
                 void handleSendMessage();
               }}
-              className="relative flex items-end bg-slate-50 hover:bg-white focus-within:bg-white border border-slate-200 focus-within:border-[#244A70] focus-within:ring-1 focus-within:ring-[#244A70] rounded-lg transition-colors p-2 gap-1.5 shadow-xs"
+              className="relative flex items-end bg-slate-50 hover:bg-white focus-within:bg-white border border-slate-200 focus-within:border-focus focus-within:ring-1 focus-within:ring-focus rounded-lg transition-colors p-2 gap-1.5 shadow-xs"
             >
               <button
                 type="button"
@@ -928,7 +928,7 @@ export const CustomerChatWidget: React.FC = () => {
                 disabled={uploading || sending}
                 title="Attach image or file"
                 aria-label="Attach image or file"
-                className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-[#244A70] hover:bg-slate-100 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-link-hover hover:bg-slate-100 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
               >
                 {uploading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -951,9 +951,9 @@ export const CustomerChatWidget: React.FC = () => {
               <button
                 type="submit"
                 disabled={(!inputText.trim() && pendingAttachments.length === 0) || sending || uploading}
-                className={`h-8 w-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#244A70]/30 ${
+                className={`h-8 w-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30 ${
                   (inputText.trim() || pendingAttachments.length > 0) && !sending && !uploading
-                    ? 'bg-[#244A70] hover:bg-[#1B3856] active:bg-[#13283E] text-white'
+                    ? 'bg-primary hover:bg-primary-hover active:bg-primary-active text-white'
                     : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
                 }`}
                 title="Send message"

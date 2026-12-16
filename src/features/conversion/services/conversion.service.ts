@@ -1,9 +1,7 @@
 import type { AxiosProgressEvent } from 'axios';
-import { mockDiagnosticsLogs } from '@/mocks/diagnostics.mock';
 import { apiClient } from '@/services/api/apiClient';
 import type { ConversionResultBundle, FieldMapping, MethodMappingEntry, MethodMappingView } from '../types/conversion';
 import type { LegacyScreen } from '@/features/screens/types/screen';
-import type { DiagnosticLog } from '@/features/diagnostics/types/diagnostics';
 import type { ProgramAnalysis } from '@/features/screens/types/copybookDependency';
 
 /** Shape returned by the real backend — see ScreenRecord in ALSM_WEB_BE. */
@@ -210,7 +208,11 @@ export class ConversionService {
   async bulkConvertScreens(projectId: string, screenIds: string[]): Promise<ConversionJob[]> {
     // Real conversion jobs start QUEUED — the real per-screen status now comes from the
     // backend (synced onto the Screen record as its job progresses), not a local guess.
-    return apiClient.post<ConversionJob[]>(`/projects/${projectId}/conversions/bulk`, { screenIds });
+    return apiClient.post<ConversionJob[]>(
+      `/projects/${projectId}/conversions/bulk`,
+      { screenIds },
+      { timeout: 120000 },
+    );
   }
 
   async getProjectConversions(projectId: string): Promise<ConversionJob[]> {
@@ -349,15 +351,6 @@ export class ConversionService {
       `/projects/${projectId}/screens/${screenId}/code`,
       { code, filename },
     );
-  }
-
-  async getDiagnosticsLogs(_projectId: string): Promise<DiagnosticLog[]> {
-    return mockDiagnosticsLogs;
-  }
-
-  async applyDiagnosticPatch(_logId: string): Promise<boolean> {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    return true;
   }
 
   async aiRemediate(

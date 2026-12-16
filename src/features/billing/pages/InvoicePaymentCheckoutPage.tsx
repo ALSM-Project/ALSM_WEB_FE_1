@@ -252,14 +252,14 @@ export const InvoicePaymentCheckoutPage: React.FC = () => {
               href={getWeb3HandoffUrl(web3PortalUrl)}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#244A70] hover:bg-[#1B3856] text-white font-semibold text-xs transition-colors shadow-xs"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white font-semibold text-xs transition-colors shadow-xs"
             >
-              <span>Log In to ALSM Partner Portal (Web 3)</span>
+              <span>Open Workspace</span>
               <ExternalLink className="w-4 h-4 shrink-0" />
             </a>
             <Button
               variant="outline"
-              className="text-xs font-semibold text-[#14263F] border-[#DCE3EC] bg-white hover:bg-[#F8FAFC]"
+              className="text-xs font-semibold text-link border-[#DCE3EC] bg-white hover:bg-[#F8FAFC]"
               onClick={() => navigate('/billing/invoices')}
             >
               View Invoice Receipt
@@ -271,17 +271,10 @@ export const InvoicePaymentCheckoutPage: React.FC = () => {
             <div className="flex items-center gap-2.5 text-[#14263F]">
               <span className="inline-block w-2 h-2 rounded-full bg-[#244A70]" />
               <span>
-                System is automatically redirecting to <strong className="font-semibold text-[#14263F]">ALSM Partner Portal (Web 3)</strong> in{' '}
+                Redirecting to <strong className="font-semibold text-[#14263F]">Partner Portal</strong> in{' '}
                 <strong className="text-[#244A70] font-mono font-bold">{redirectCountdown ?? 3}s</strong>...
               </span>
             </div>
-            <a
-              href={getWeb3HandoffUrl(web3PortalUrl)}
-              className="px-3.5 py-1.5 bg-[#EEF1F6] hover:bg-[#E2E8F0] text-[#244A70] border border-[#DCE3EC] rounded-lg font-semibold transition-colors whitespace-nowrap text-xs flex items-center gap-1.5"
-            >
-              <span>Access Web 3 Now</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </a>
           </div>
         </div>
       )}
@@ -363,7 +356,7 @@ export const InvoicePaymentCheckoutPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <QrCode className="w-5 h-5 text-emerald-600" />
                 <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wide">
-                  Bank Transfer via QR (Auto-Reconciled)
+                  Direct Bank Transfer (QR Code)
                 </h3>
               </div>
               {!isPaid && (
@@ -390,7 +383,7 @@ export const InvoicePaymentCheckoutPage: React.FC = () => {
                     href={getWeb3HandoffUrl(web3PortalUrl)}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#244A70] hover:bg-[#1B3856] active:bg-[#13283E] text-white font-bold text-sm shadow-md transition"
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover active:bg-primary-active text-white font-bold text-sm shadow-md transition"
                   >
                     Open Web 3 Partner Portal
                     <ArrowRight className="w-4 h-4" />

@@ -143,16 +143,16 @@ describe('ModernizationDashboardPage', () => {
     expect(screen.getByRole('button', { name: /Refresh/i })).toBeInTheDocument();
 
     // 2. Four KPI Cards
-    const totalProjectsCard = screen.getByTitle('Click to view all projects');
+    const totalProjectsCard = screen.getByRole('button', { name: /^Total Projects:/i });
     expect(totalProjectsCard).toHaveTextContent('2');
 
-    const inProgressCard = screen.getByTitle('Click to view in-progress projects');
+    const inProgressCard = screen.getByRole('button', { name: /^In Progress Projects:/i });
     expect(inProgressCard).toHaveTextContent('1');
 
-    const completedCard = screen.getByTitle('Click to view completed projects');
+    const completedCard = screen.getByRole('button', { name: /^Completed Projects:/i });
     expect(completedCard).toHaveTextContent('0');
 
-    const actionRequiredCard = screen.getByTitle('Click to view projects requiring action');
+    const actionRequiredCard = screen.getByRole('button', { name: /^Action Required:/i });
     expect(actionRequiredCard).toBeInTheDocument();
 
     // 3. Recent Projects Structured List / Table
@@ -172,11 +172,11 @@ describe('ModernizationDashboardPage', () => {
     expect(screen.getAllByRole('button', { name: /Create Project/i }).length).toBeGreaterThanOrEqual(2);
   });
 
-  it('renders Enterprise Contract & Service Overview with usage quotas and links', async () => {
+  it('renders contract and usage with quota details and links', async () => {
     mocks.getProjects.mockResolvedValue(mockProjects);
     renderPage();
 
-    expect(await screen.findByText('Enterprise Contract & Service Overview')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Contract & usage' })).toBeInTheDocument();
     expect(screen.getByText('ALSM-2026-0042')).toBeInTheDocument();
     expect(screen.getByText('Screen Conversion Usage')).toBeInTheDocument();
     expect(screen.getByText('Program Conversion Usage')).toBeInTheDocument();

@@ -271,7 +271,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
             onClick={() => setActiveTab('a4')}
             className={`px-3 py-1 rounded-md transition ${
               activeTab === 'a4'
-                ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                ? 'bg-primary text-white font-semibold shadow-xs'
                 : 'text-slate-300 hover:text-white'
             }`}
           >
@@ -282,7 +282,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
             onClick={() => setActiveTab('html')}
             className={`px-3 py-1 rounded-md transition ${
               activeTab === 'html'
-                ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                ? 'bg-primary text-white font-semibold shadow-xs'
                 : 'text-slate-300 hover:text-white'
             }`}
           >
@@ -354,7 +354,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
             <Button
               size="sm"
               onClick={() => setShowSignDialog(true)}
-              className="bg-[#244A70] hover:bg-[#1B3856] text-white font-semibold text-xs h-8 shadow-xs"
+              className="bg-primary hover:bg-primary-hover text-white font-semibold text-xs h-8 shadow-xs"
             >
               <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
               Sign Contract Now
@@ -395,7 +395,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
             <div className="p-3 bg-neutral-100 border-b border-neutral-300 flex items-center justify-between text-xs text-neutral-600">
               <span>Synchronized from Backend: Enterprise Contract Formal HTML Template</span>
               {preview?.url && (
-                <a href={preview.url} download="ALSM-Contract.html" className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold">
+                <a href={preview.url} download="ALSM-Contract.html" className="inline-flex items-center gap-1 text-link hover:underline font-semibold">
                   Download HTML <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               )}
@@ -463,7 +463,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                     onChange={(e) => setSignerName(e.target.value)}
                     required
                     placeholder="e.g. Truong Minh Khoi"
-                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm"
+                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-focus font-medium text-sm"
                   />
                   <p className="text-xs text-slate-400 mt-1">
                     Full legal name, do not use username
@@ -479,7 +479,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                     onChange={(e) => setSignerTitle(e.target.value)}
                     required
                     placeholder="e.g. General Director"
-                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm"
+                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-focus font-medium text-sm"
                   />
                 </div>
               </div>
@@ -495,7 +495,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                   onChange={(e) => setSignerEmail(e.target.value)}
                   required
                   placeholder="name@company.com"
-                  className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm"
+                  className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-focus font-medium text-sm"
                 />
               </div>
 
@@ -564,7 +564,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                   checked={termsAgreed}
                   onChange={(e) => setTermsAgreed(e.target.checked)}
                   required
-                  className="mt-1 rounded-md border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer w-4 h-4"
+                  className="mt-1 rounded-md border-slate-300 text-blue-600 focus:ring-focus cursor-pointer w-4 h-4"
                 />
                 <label htmlFor="modal-terms-check" className="text-xs sm:text-sm text-slate-700 leading-relaxed cursor-pointer select-none">
                   I confirm that I am an authorized representative of Party B, have reviewed the full contract, and agree to officially sign electronically with SHA-256 cryptographic proof.
@@ -585,7 +585,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                 <Button
                   type="submit"
                   disabled={signingLoading || !termsAgreed}
-                  className="h-10 sm:h-11 bg-[#244A70] hover:bg-[#1B3856] text-white font-bold text-sm px-6 rounded-xl shadow-md cursor-pointer"
+                  className="h-10 sm:h-11 bg-primary hover:bg-primary-hover text-white font-bold text-sm px-6 rounded-xl shadow-md cursor-pointer"
                 >
                   {signingLoading ? (
                     'Signing Digitally...'

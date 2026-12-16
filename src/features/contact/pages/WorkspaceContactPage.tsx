@@ -108,7 +108,7 @@ export const WorkspaceContactPage: React.FC = () => {
             <div className="space-y-1">
               <div className="flex items-center space-x-2">
                 <h3 className="font-bold text-[#091E42] text-sm">Enterprise Suspension Appeal</h3>
-                <Badge variant="warning">Request #{appeal.id}</Badge>
+                <span className="text-xs text-slate-600">Request #{appeal.id}</span>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
                 {appeal.companyName} is currently flagged for review.{' '}
@@ -136,7 +136,7 @@ export const WorkspaceContactPage: React.FC = () => {
                 rows={3}
                 required
                 minLength={10}
-                className="w-full text-xs p-3 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#244A70] focus:border-transparent text-[#091E42]"
+                className="w-full text-xs p-3 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-focus focus:border-transparent text-[#091E42]"
               />
               {appealError && <p className="text-xs text-rose-600 font-medium">{appealError}</p>}
               <div className="flex items-center space-x-3">
@@ -254,7 +254,7 @@ export const WorkspaceContactPage: React.FC = () => {
                   size="sm"
                   variant="outline"
                   onClick={handleOpenChat}
-                  className="shrink-0 text-[#244A70] border-[#244A70]/30 hover:border-[#244A70] hover:bg-[#EEF1F6]"
+                  className="shrink-0 text-link border-[#244A70]/30 hover:border-[#244A70] hover:bg-[#EEF1F6]"
                 >
                   <MessageSquare className="w-3.5 h-3.5 mr-1.5 text-[#244A70]" />
                   Discuss Additional Capacity
@@ -291,7 +291,7 @@ export const WorkspaceContactPage: React.FC = () => {
               <span className="block text-[11px] font-mono text-slate-500">enterprise@alsm.io</span>
               <a
                 href="mailto:enterprise@alsm.io?subject=ALSM%20Enterprise%20Capacity%20%26%20Service%20Inquiry"
-                className="w-full inline-flex items-center justify-center h-9 px-3 text-xs font-semibold rounded-lg border border-slate-200 text-[#091E42] hover:bg-slate-50 hover:border-slate-300 transition-colors"
+                className="w-full inline-flex items-center justify-center h-9 px-3 text-xs font-semibold rounded-lg border border-slate-200 text-text-primary hover:bg-slate-50 hover:border-slate-300 transition-colors"
               >
                 <Mail className="w-3.5 h-3.5 mr-1.5 text-slate-500" />
                 Contact Sales
@@ -316,7 +316,7 @@ export const WorkspaceContactPage: React.FC = () => {
               <span className="block text-[11px] font-mono text-slate-500">support@alsm.io</span>
               <a
                 href="mailto:support@alsm.io?subject=ALSM%20Technical%20Support%20Request"
-                className="w-full inline-flex items-center justify-center h-9 px-3 text-xs font-semibold rounded-lg border border-slate-200 text-[#091E42] hover:bg-slate-50 hover:border-slate-300 transition-colors"
+                className="w-full inline-flex items-center justify-center h-9 px-3 text-xs font-semibold rounded-lg border border-slate-200 text-text-primary hover:bg-slate-50 hover:border-slate-300 transition-colors"
               >
                 <Mail className="w-3.5 h-3.5 mr-1.5 text-slate-500" />
                 Contact Support
@@ -341,7 +341,7 @@ export const WorkspaceContactPage: React.FC = () => {
               <span className="block text-[11px] font-mono text-slate-500">Architecture Team</span>
               <a
                 href="mailto:enterprise@alsm.io?subject=Custom%20COBOL%2FBMS%20Parser%20%26%20Modernization%20Requirements"
-                className="w-full inline-flex items-center justify-center h-9 px-3 text-xs font-semibold rounded-lg border border-slate-200 text-[#091E42] hover:bg-slate-50 hover:border-slate-300 transition-colors"
+                className="w-full inline-flex items-center justify-center h-9 px-3 text-xs font-semibold rounded-lg border border-slate-200 text-text-primary hover:bg-slate-50 hover:border-slate-300 transition-colors"
               >
                 <Zap className="w-3.5 h-3.5 mr-1.5 text-purple-600" />
                 Discuss Requirements
@@ -361,7 +361,7 @@ export const WorkspaceContactPage: React.FC = () => {
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed min-h-[40px]">
-                  Connect directly with ALSM platform specialists in real time through our integrated chat service.
+                  Chat with an ALSM specialist.
                 </p>
               </div>
             </div>
@@ -444,7 +444,7 @@ export const WorkspaceContactPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/workspace/docs')}
-            className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#244A70] hover:text-[#1B3856] transition-colors cursor-pointer"
+            className="inline-flex items-center space-x-1.5 text-xs font-semibold text-link hover:text-link-hover transition-colors cursor-pointer"
           >
             <span>View Architecture Documentation</span>
             <ArrowRight className="w-3.5 h-3.5" />

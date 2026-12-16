@@ -189,7 +189,7 @@ export const MeetingSchedulerPage: React.FC = () => {
                 onClick={() => setActiveFilter(tab.key)}
                 className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-[#244A70] text-white shadow-2xs'
+                    ? 'bg-primary text-white shadow-2xs'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
                 }`}
               >
@@ -307,7 +307,7 @@ export const MeetingSchedulerPage: React.FC = () => {
                         href={meeting.meetingUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#244A70] hover:bg-[#1B3856] text-white text-xs font-semibold shadow-2xs transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-2xs transition-colors"
                       >
                         <Video className="w-3.5 h-3.5" />
                         <span>Join Meeting</span>
@@ -400,7 +400,7 @@ export const MeetingSchedulerPage: React.FC = () => {
                     href={selectedMeeting.meetingUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-xs font-mono text-[#244A70] hover:underline break-all"
+                    className="text-xs font-mono text-link hover:underline break-all"
                   >
                     {selectedMeeting.meetingUrl}
                   </a>
@@ -409,7 +409,7 @@ export const MeetingSchedulerPage: React.FC = () => {
                       href={selectedMeeting.meetingUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#244A70] hover:bg-[#1B3856] text-white text-xs font-semibold shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-semibold shrink-0"
                     >
                       <Video className="w-3.5 h-3.5" />
                       <span>Join Meeting</span>

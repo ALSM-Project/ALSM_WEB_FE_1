@@ -59,18 +59,18 @@ describe('ExportCodePage', () => {
   it('renders the Export Code Package heading and initial configuration', async () => {
     renderWithRouter();
 
-    expect(await screen.findByRole('heading', { name: /Export Code Package/i })).toBeInTheDocument();
-    expect(screen.getByText(/Ready to Export/i)).toBeInTheDocument();
-    expect(screen.getByText(/Full Maven \/ Spring Boot Scaffold/i)).toBeInTheDocument();
-    expect(screen.getByText(/Standalone Java Classes & Models/i)).toBeInTheDocument();
-    expect(screen.getByText(/Modular Spring Batch Job Suite/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Export$/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Ready to Export|Eligibility Verified/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Spring Boot project/i)).toBeInTheDocument();
+    expect(screen.getByText(/Java classes/i)).toBeInTheDocument();
+    expect(screen.getByText(/Spring Batch suite/i)).toBeInTheDocument();
   });
 
   it('switches between output formats and updates selection', async () => {
     renderWithRouter();
 
-    await screen.findByRole('heading', { name: /Export Code Package/i });
-    const standaloneOption = screen.getByText(/Standalone Java Classes & Models/i);
+    await screen.findByRole('heading', { name: /^Export$/i });
+    const standaloneOption = screen.getByText(/Java classes/i);
     fireEvent.click(standaloneOption);
 
     // Verify standalone radio is selected
@@ -82,12 +82,12 @@ describe('ExportCodePage', () => {
   it('allows clearing all screens and disables the download button', async () => {
     renderWithRouter();
 
-    await screen.findByRole('heading', { name: /Export Code Package/i });
+    await screen.findByRole('heading', { name: /^Export$/i });
 
     const clearButton = screen.getByRole('button', { name: /Clear/i });
     fireEvent.click(clearButton);
 
-    const downloadButtons = screen.getAllByRole('button', { name: /Generate & Download Bundle/i });
+    const downloadButtons = screen.getAllByRole('button', { name: /Download ZIP/i });
     downloadButtons.forEach((btn) => {
       expect(btn).toBeDisabled();
     });
@@ -112,17 +112,17 @@ describe('ExportCodePage', () => {
   it('allows selecting ready screens', async () => {
     renderWithRouter();
 
-    await screen.findByRole('heading', { name: /Export Code Package/i });
+    await screen.findByRole('heading', { name: /^Export$/i });
 
     const selectReadyBtn = screen.getByRole('button', { name: /Select Ready/i });
     fireEvent.click(selectReadyBtn);
 
-    const javaSelect = screen.queryByDisplayValue('-- Select Java Version --');
+    const javaSelect = screen.queryByDisplayValue('Select a Java version');
     if (javaSelect) {
       fireEvent.change(javaSelect, { target: { value: 'java-17' } });
     }
 
-    const downloadButtons = screen.getAllByRole('button', { name: /Generate & Download Bundle/i });
+    const downloadButtons = screen.getAllByRole('button', { name: /Download ZIP/i });
     downloadButtons.forEach((btn) => {
       expect(btn).not.toBeDisabled();
     });
@@ -183,10 +183,10 @@ describe('ExportCodePage - COBOL to Java export', () => {
   it('offers Spring Boot Batch and Java source formats with Java settings instead of React ones', async () => {
     renderJava();
 
-    expect(await screen.findByText('Full Maven / Spring Boot Scaffold')).toBeInTheDocument();
-    expect(screen.getByText('Standalone Java Classes & Models')).toBeInTheDocument();
+    expect(await screen.findByText('Spring Boot project')).toBeInTheDocument();
+    expect(screen.getByText('Java classes')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Spring Boot 3.3.5 + Maven pom.xml (Spring Batch 5)')).toBeInTheDocument();
-    expect(screen.getByText(/Include automated JUnit 5 \/ Spring Batch unit tests/)).toBeInTheDocument();
+    expect(screen.getByText(/Include unit tests/)).toBeInTheDocument();
 
     expect(screen.queryByText(/Full Project Scaffold/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Tailwind/)).not.toBeInTheDocument();
@@ -195,7 +195,7 @@ describe('ExportCodePage - COBOL to Java export', () => {
 
   it('shows the Maven project tree without any React files', async () => {
     renderJava();
-    await screen.findByText('Full Maven / Spring Boot Scaffold');
+    await screen.findByText('Spring Boot project');
 
     expect(await screen.findByText('pom.xml', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText('application.yml')).toBeInTheDocument();
@@ -205,12 +205,12 @@ describe('ExportCodePage - COBOL to Java export', () => {
 
   it('asks the backend for the Scaffold or Standalone format and passes the JUnit and README choices', async () => {
     renderJava();
-    await screen.findByText('Full Maven / Spring Boot Scaffold');
+    await screen.findByText('Spring Boot project');
     await screen.findByText('pom.xml');
     const call = () => (exportService.fetchExportPreviewFromApi as unknown as { mock: { calls: unknown[][] } }).mock.calls.at(-1)![0];
     expect(call()).toMatchObject({ outputOption: 'scaffold', includeUnitTests: false, includeDocumentation: true });
 
-    fireEvent.click(screen.getByText('Standalone Java Classes & Models'));
+    fireEvent.click(screen.getByText('Java classes'));
     await vi.waitFor(() => expect(call()).toMatchObject({ outputOption: 'standalone' }));
   });
 });

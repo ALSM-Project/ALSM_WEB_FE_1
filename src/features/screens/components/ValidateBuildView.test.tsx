@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ValidateBuildView } from './ValidateBuildView';
+import { ApiError } from '@/services/api/apiError';
 import { conversionService } from '@/features/conversion/services/conversion.service';
 import { validationService } from '@/features/conversion/services/validation.service';
 import { ValidationRunStatus } from '@/features/conversion/types/validation';
@@ -14,6 +15,7 @@ vi.mock('@/features/conversion/services/conversion.service', () => ({
 
 vi.mock('@/features/conversion/services/validation.service', () => ({
   validationService: {
+    checkAiValidationReadiness: vi.fn(),
     listValidationRuns: vi.fn(),
     triggerAiValidation: vi.fn(),
     getValidationRun: vi.fn(),
@@ -44,6 +46,45 @@ const mockPrograms: LegacyScreen[] = [
 describe('ValidateBuildView Stage 4 AI Code Validator', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(validationService.checkAiValidationReadiness).mockResolvedValue({ ready: true });
+  });
+
+  it('shows the readiness blocker and keeps the AI buttons disabled without starting jobs', async () => {
+    vi.mocked(conversionService.getProjectConversions).mockResolvedValue([]);
+    vi.mocked(validationService.checkAiValidationReadiness)
+      .mockRejectedValueOnce(new ApiError('Provider approval required', 503, undefined, 'AI_PROVIDER_PROFILE_UNAPPROVED'));
+
+    render(<ValidateBuildView projectId="proj-1" programs={mockPrograms} onProceedToReview={vi.fn()} />);
+
+    expect(await screen.findByText(/AI provider approval is incomplete/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Run AI Code Validator/i }).every((button) => button.hasAttribute('disabled'))).toBe(true);
+    expect(validationService.triggerAiValidation).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /Run AI Code Validator/i })[0]).toBeEnabled());
+  });
+
+  it.each([
+    ['AI_ORGANIZATION_TRIAL', 403, /your workspace is on trial/i],
+    ['AI_ORGANIZATION_SUSPENDED', 403, /your workspace is suspended/i],
+    ['AI_ORGANIZATION_CONSENT_REQUIRED', 403, /approve AI validation in AI processing consent/i],
+    ['AI_PLATFORM_ENTITLEMENT_REQUIRED', 403, /enable AI validation for your organization/i],
+    ['AI_CONTRACT_ENTITLEMENT_REQUIRED', 403, /needs an active contract/i],
+    ['AI_PROVIDER_PROFILE_UNAPPROVED', 503, /AI provider approval is incomplete/i],
+  ] as const)('explains why the API returned %s', async (code, status, message) => {
+    vi.mocked(conversionService.getProjectConversions).mockResolvedValue([
+      { id: 'job-1', screenId: 'prg-1', status: 'COMPLETED', createdAt: '2026-12-03T10:00:00Z' },
+    ]);
+    vi.mocked(validationService.listValidationRuns).mockResolvedValue([]);
+    vi.mocked(validationService.triggerAiValidation).mockRejectedValueOnce(new ApiError('Blocked', status, undefined, code));
+
+    render(<ValidateBuildView projectId="proj-1" programs={[mockPrograms[0]]} onProceedToReview={vi.fn()} />);
+    await waitFor(() => expect(validationService.listValidationRuns).toHaveBeenCalledWith('proj-1', 'job-1'));
+    const [runButton] = screen.getAllByRole('button', { name: /Run AI Code Validator/i });
+    await waitFor(() => expect(runButton).toBeEnabled());
+    fireEvent.click(runButton);
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
   });
 
   it('runs AI validation directly inside Stage 4 without redirecting to Review Results', async () => {
@@ -141,7 +182,7 @@ describe('ValidateBuildView Stage 4 AI Code Validator', () => {
     fireEvent.click(runButtons[0]);
 
     expect(
-      await screen.findByText(/No completed conversions found yet/i),
+      await screen.findByText(/Convert a program before validating it/i),
     ).toBeInTheDocument();
     expect(onProceedToReview).not.toHaveBeenCalled();
   });

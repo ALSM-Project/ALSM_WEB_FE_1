@@ -78,7 +78,7 @@ export const ExportScreenSelector: React.FC<ExportScreenSelectorProps> = ({
               onClick={() => onToggleScreen(screen.id)}
               className={`p-3.5 flex items-center justify-between cursor-pointer transition-colors ${
                 isSelected
-                  ? 'bg-blue-50/40 hover:bg-blue-50/70'
+                  ? 'bg-brand-surface/40 hover:bg-brand-surface/70'
                   : 'hover:bg-slate-50'
               }`}
             >
@@ -89,7 +89,7 @@ export const ExportScreenSelector: React.FC<ExportScreenSelectorProps> = ({
                   className="text-brand-600 shrink-0 focus:outline-none"
                 >
                   {isSelected ? (
-                    <CheckSquare className="w-4 h-4 text-blue-600" />
+                    <CheckSquare className="w-4 h-4 text-link" />
                   ) : (
                     <Square className="w-4 h-4 text-slate-300" />
                   )}

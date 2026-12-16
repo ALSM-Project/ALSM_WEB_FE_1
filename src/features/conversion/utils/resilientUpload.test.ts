@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { ApiError } from '@/services/api/apiError';
 import {
   MAX_FILES_PER_BATCH,
   computeRetryDelayMs,
@@ -35,6 +36,40 @@ describe('resilientUpload engine', () => {
     const batches = partitionIntoBatches(items);
     expect(batches).toHaveLength(3);
     expect(batches[1].items[0].clientFileId).toBe('c2');
+  });
+
+  it('respects the multipart limit returned by the upload session', async () => {
+    const uploadBatch = vi.fn(async ({ batch }: { batch: { items: unknown[] } }) => batch.items.length);
+    const items = [1, 2, 3].map((id) => ({ clientFileId: `${id}`, file: makeFile(`${id}.bms`) }));
+    await runResilientBatchUpload({
+      items,
+      createSession: async () => ({
+        sessionId: 'sess-1',
+        maxFilesPerRequest: 2,
+        status: 'INITIATED',
+        manifest: [],
+        batches: [],
+      }),
+      uploadBatch,
+      onFileStateChange: vi.fn(),
+      onOverallProgress: vi.fn(),
+    });
+    expect(uploadBatch.mock.calls.map(([request]) => request.batch.items.length)).toEqual([2, 1]);
+  });
+
+  it('stops before uploading if the server rejects the selected file count', async () => {
+    const uploadBatch = vi.fn();
+    const error = new ApiError('Select up to 1 file', 400, undefined, 'MAX_UPLOAD_FILES_PER_SESSION_EXCEEDED');
+    const result = await runResilientBatchUpload({
+      items: [{ clientFileId: 'c1', file: makeFile('A.bms') }],
+      createSession: vi.fn().mockRejectedValue(error),
+      uploadBatch,
+      onFileStateChange: vi.fn(),
+      onOverallProgress: vi.fn(),
+    });
+    expect(result.failedIds).toEqual(['c1']);
+    expect(result.firstError).toBe(error);
+    expect(uploadBatch).not.toHaveBeenCalled();
   });
 
   it('classifies transient HTTP 429/502/503/504 and timeouts as retryable, 400 as non-retryable', () => {

@@ -18,6 +18,7 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { Card, Button, Input, Modal } from '@/shared/ui';
+import { FilterToolbar, ResponsiveOptionFilter } from '@/shared/ui/FilterToolbar';
 import { billingService } from '../services/billing.service';
 import type { Invoice } from '../types/billing';
 
@@ -197,7 +198,7 @@ export const InvoicesPage: React.FC = () => {
             size="sm"
             onClick={fetchInvoices}
             disabled={loading}
-            className="flex items-center gap-1.5 text-xs text-[#091E42] border-[#D9E2EC] hover:bg-[#F7F9FC]"
+            className="flex items-center gap-1.5 text-xs text-text-primary border-[#D9E2EC] hover:bg-[#F7F9FC]"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#244A70]' : ''}`} />
             Refresh
@@ -229,7 +230,6 @@ export const InvoicesPage: React.FC = () => {
               <h3 className="text-2xl font-extrabold text-emerald-800 mt-1">
                 {formatCurrency(totalPaid, primaryCurrency)}
               </h3>
-              <p className="text-[11px] text-emerald-600 mt-0.5">Fully reconciled payments</p>
             </div>
             <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
               <CheckCircle2 className="w-6 h-6" />
@@ -254,39 +254,40 @@ export const InvoicesPage: React.FC = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <Card variant="default" padding="md" className="border-[#E5EAF0] bg-white shadow-xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          {/* Search Input */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-[#6B778C] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none shrink-0" />
-            <Input
-              type="text"
-              placeholder="Search by invoice #, organization, or item..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="h-8 pl-9 text-xs py-0 bg-[#F7F9FC] border-[#D9E2EC] focus:bg-white"
-            />
-          </div>
-
-          {/* Status Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-            {(['ALL', 'PAID', 'PENDING', 'FAILED'] as const).map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  statusFilter === st
-                    ? 'bg-[#244A70] text-white shadow-2xs'
-                    : 'bg-[#F7F9FC] text-[#42526E] hover:bg-[#F0F4F8] hover:text-[#244A70] border border-[#E5EAF0]'
-                }`}
-              >
-                {st === 'ALL' ? 'All Invoices' : st.charAt(0) + st.slice(1).toLowerCase()}
-              </button>
-            ))}
-          </div>
+      <FilterToolbar
+        compactBelow={820}
+        hasActiveFilters={Boolean(searchTerm || statusFilter !== 'ALL')}
+        onResetFilters={() => {
+          setSearchTerm('');
+          setStatusFilter('ALL');
+        }}
+      >
+        <div className="relative flex-1 min-w-[200px] sm:max-w-md">
+          <Search className="w-4 h-4 text-[#6B778C] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none shrink-0" />
+          <Input
+            type="text"
+            placeholder="Search by invoice #, organization, or item..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="h-8 pl-9 text-xs py-0 bg-[#F7F9FC] border-[#D9E2EC] focus:bg-white"
+          />
         </div>
-      </Card>
+
+        <ResponsiveOptionFilter
+          label="Status"
+          ariaLabel="Invoice status filter"
+          collapseBelow={820}
+          showIcon={false}
+          value={statusFilter}
+          onChange={(st) => setStatusFilter(st as typeof statusFilter)}
+          options={[
+            { value: 'ALL', label: 'All Invoices' },
+            { value: 'PAID', label: 'Paid' },
+            { value: 'PENDING', label: 'Pending' },
+            { value: 'FAILED', label: 'Failed' },
+          ]}
+        />
+      </FilterToolbar>
 
       {/* Invoices Table Card */}
       <Card variant="default" padding="none" className="border-[#E5EAF0] bg-white shadow-xs overflow-hidden">
@@ -330,7 +331,7 @@ export const InvoicesPage: React.FC = () => {
                   <th className="py-3 px-4 text-left whitespace-nowrap">Description / Items</th>
                   <th className="py-3 px-4 text-right whitespace-nowrap">Amount</th>
                   <th className="py-3 px-4 text-center whitespace-nowrap">Status</th>
-                  <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
+                  <th className="py-3 px-4 text-center whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E5EAF0]">
@@ -375,15 +376,15 @@ export const InvoicesPage: React.FC = () => {
                         {renderStatusBadge(inv.status || 'PENDING')}
                       </td>
                       <td
-                        className="py-3 px-4 align-middle text-right whitespace-nowrap"
+                        className="py-3 px-4 align-middle text-center whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex items-center justify-center gap-1.5">
                           {(inv.status || '').toUpperCase() !== 'PAID' && (
                             <button
                               type="button"
                               onClick={() => navigate(`/billing/invoices/${inv.id}/pay`)}
-                              className="px-2 py-1 text-xs bg-[#244A70] hover:bg-[#1B3856] active:bg-[#13283E] text-white rounded-md font-semibold flex items-center gap-1 shadow-sm transition"
+                              className="px-2 py-1 text-xs bg-primary hover:bg-primary-hover active:bg-primary-active text-white rounded-md font-semibold flex items-center gap-1 shadow-sm transition"
                               title="Pay now via QR / Bank Transfer"
                             >
                               <CreditCard className="w-3.5 h-3.5" />
@@ -393,7 +394,7 @@ export const InvoicesPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setSelectedInvoice(inv)}
-                            className="p-1.5 text-[#42526E] hover:text-[#244A70] hover:bg-[#F0F4F8] rounded-lg transition-colors"
+                            className="p-1.5 text-[#42526E] hover:text-link-hover hover:bg-[#F0F4F8] rounded-lg transition-colors"
                             title="View Itemized Breakdown"
                           >
                             <Eye className="w-4 h-4" />
@@ -402,7 +403,7 @@ export const InvoicesPage: React.FC = () => {
                             type="button"
                             onClick={() => handleDownloadPdf(inv)}
                             disabled={downloadingId === inv.id}
-                            className="p-1.5 text-[#244A70] hover:bg-[#F0F4F8] rounded-lg transition-colors disabled:opacity-50"
+                            className="p-1.5 text-link hover:bg-[#F0F4F8] rounded-lg transition-colors disabled:opacity-50"
                             title="Download Official Receipt PDF"
                           >
                             {downloadingId === inv.id ? (
@@ -566,7 +567,7 @@ export const InvoicesPage: React.FC = () => {
                       setSelectedInvoice(null);
                       navigate(`/billing/invoices/${id}/pay`);
                     }}
-                    className="flex items-center gap-1.5 text-xs bg-[#244A70] hover:bg-[#1B3856] active:bg-[#13283E] text-white font-bold"
+                    className="flex items-center gap-1.5 text-xs bg-primary hover:bg-primary-hover active:bg-primary-active text-white font-bold"
                   >
                     <CreditCard className="w-4 h-4" />
                     QR Payment
@@ -577,7 +578,7 @@ export const InvoicesPage: React.FC = () => {
                   size="sm"
                   onClick={() => handleDownloadPdf(selectedInvoice)}
                   disabled={downloadingId === selectedInvoice.id}
-                  className="flex items-center gap-2 text-xs bg-[#244A70] hover:bg-[#1B3856] text-white"
+                  className="flex items-center gap-2 text-xs bg-primary hover:bg-primary-hover text-white"
                 >
                   {downloadingId === selectedInvoice.id ? (
                     <RefreshCw className="w-4 h-4 animate-spin" />

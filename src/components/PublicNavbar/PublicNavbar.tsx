@@ -29,7 +29,7 @@ import './PublicNavbar.css';
    ───────────────────────────────────────────── */
 interface DropdownLink {
   label: string;
-  description: string;
+  description?: string;
   to: string;
   icon?: React.ComponentType<{ className?: string }>;
 }
@@ -65,13 +65,11 @@ const PLATFORM_SECTIONS: DropdownSection[] = [
     links: [
       {
         label: 'AI Validation',
-        description: 'AI-assisted validation of generated modernization output.',
         to: ROUTES.PROJECTS.NEW,
         icon: Shield,
       },
       {
         label: 'Diagnostics',
-        description: 'Review diagnostics and conversion issues.',
         to: ROUTES.PROJECTS.NEW,
         icon: Activity,
       },
@@ -82,7 +80,6 @@ const PLATFORM_SECTIONS: DropdownSection[] = [
     links: [
       {
         label: 'Projects',
-        description: 'Manage modernization projects.',
         to: ROUTES.PROJECTS.NEW,
         icon: FolderKanban,
       },
@@ -108,13 +105,11 @@ const TOOLS_SECTIONS: DropdownSection[] = [
       },
       {
         label: 'Field Mapping',
-        description: 'Review and map legacy screen fields.',
         to: ROUTES.PROJECTS.NEW,
         icon: Layers,
       },
       {
         label: 'React Output',
-        description: 'Review generated React components.',
         to: ROUTES.PROJECTS.NEW,
         icon: Code,
       },
@@ -125,7 +120,6 @@ const TOOLS_SECTIONS: DropdownSection[] = [
     links: [
       {
         label: 'COBOL Analysis',
-        description: 'Analyze COBOL programs.',
         to: ROUTES.PROJECTS.NEW,
         icon: Terminal,
       },
@@ -137,7 +131,6 @@ const TOOLS_SECTIONS: DropdownSection[] = [
       },
       {
         label: 'Java Output',
-        description: 'Review generated Java output.',
         to: ROUTES.PROJECTS.NEW,
         icon: Coffee,
       },
@@ -288,7 +281,7 @@ export const PublicNavbar: React.FC = () => {
                   )}
                   <div className="alsm-dropdown-link-content">
                     <span className="alsm-dropdown-link-title">{link.label}</span>
-                    <span className="alsm-dropdown-link-desc">{link.description}</span>
+                    {link.description && <span className="alsm-dropdown-link-desc">{link.description}</span>}
                   </div>
                 </Link>
               ))}
@@ -372,7 +365,7 @@ export const PublicNavbar: React.FC = () => {
           </nav>
 
           {/* ─── Right Auth Section ─── */}
-          <div className="alsm-nav-right flex items-center space-x-3">
+          <div className="alsm-nav-right hidden lg:flex items-center space-x-3">
             {isAuthenticated ? (
               <>
                 <Link

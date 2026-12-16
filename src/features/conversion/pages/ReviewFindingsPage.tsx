@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   Download,
   FileCode,
   History,
+  ListChecks,
   LoaderCircle,
   RotateCcw,
   ScanSearch,
@@ -39,6 +40,7 @@ import {
 } from '../types/validation';
 import { FindingCard } from '../components/FindingCard';
 import { ProgramSwitcher } from '../components/ProgramSwitcher';
+import { ProjectValidationSummary } from '../components/ProjectValidationSummary';
 import { CodeViewer } from '../components/CodeViewer';
 import { CodeContextModal, type GeneratedCodeFile } from '../components/CodeContextModal';
 import { NotApplicableModal } from '../components/NotApplicableModal';
@@ -119,6 +121,8 @@ function StatePanel({
 const ReviewFindingsContent: React.FC = () => {
   const { projectId = '', screenId = '' } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isSummaryView = searchParams.get('view') === 'summary';
 
   const [screen, setScreen] = useState<LegacyScreen | null>(null);
   const [project, setProject] = useState<Project | null>(null);
@@ -283,18 +287,17 @@ const ValidationEmptyState: React.FC<{
   action: React.ReactNode;
   triggerError: string | null;
 }> = ({ action, triggerError }) => (
-  <div className="rounded-xl border border-slate-200 bg-white px-6 py-14 text-center shadow-sm">
+  <div className="rounded-xl border border-slate-200 bg-white px-6 py-8 text-center shadow-sm">
     <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-[#0652CC]">
       <ScanSearch className="h-6 w-6" strokeWidth={1.75} />
     </div>
-    <h2 className="text-base font-semibold text-slate-900">
-      Compare the COBOL logic with the generated Java
-    </h2>
-    <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
-      AI checks business logic, data flow and edge cases, then lists findings for you to review. This is read-only; your code is not modified.
-    </p>
-    <div className="mt-6 flex justify-center">{action}</div>
-    <p className="mt-3 text-xs text-slate-400">Usually takes 1–3 minutes</p>
+    <h2 className="text-base font-semibold text-slate-900">Review AI findings</h2>
+    <div className="mt-4 flex justify-center">{action}</div>
+    <p className="mt-2 text-xs text-slate-600">Read-only scan · Usually 1–3 minutes</p>
+    <details className="mt-3 text-xs text-slate-600">
+      <summary className="cursor-pointer font-semibold">What is checked?</summary>
+      <p className="mt-1">Business logic, data flow and edge cases in the source and generated code.</p>
+    </details>
     {triggerError && (
       <p className="mt-3 text-sm font-semibold text-rose-700" role="alert">
         {triggerError}
@@ -311,7 +314,7 @@ const ValidationEmptyState: React.FC<{
           type="button"
           onClick={() => triggerValidation.mutate()}
           disabled={!conversionCompleted || isRunning}
-          className="space-x-1.5 rounded-full bg-[#0652CC] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0B2B5B] shadow-none disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition-all"
+          className="space-x-1.5 rounded-full bg-primary px-5 py-2 text-xs font-semibold text-white hover:bg-[#0B2B5B] shadow-none disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition-all"
         >
           {isRunning ? (
             <LoaderCircle className="h-3.5 w-3.5 animate-spin text-white" />
@@ -328,7 +331,7 @@ const ValidationEmptyState: React.FC<{
         type="button"
         onClick={() => triggerValidation.mutate()}
         disabled={!conversionCompleted || isRunning}
-        className="space-x-1.5 text-xs font-medium rounded-full bg-white border border-[#D7E2F0] text-[#0B2B5B] hover:bg-[#F0F6FF] hover:border-[#B8D0EB] active:bg-[#E5EFFF] shadow-none disabled:bg-slate-50 disabled:border-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition-all"
+        className="space-x-1.5 text-xs font-medium rounded-full bg-white border border-[#D7E2F0] text-[#0B2B5B] hover:bg-[#F0F6FF] hover:border-[#B8D0EB] active:bg-brand-surface shadow-none disabled:bg-slate-50 disabled:border-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition-all"
       >
         {isRunning ? (
           <LoaderCircle className="h-3.5 w-3.5 animate-spin text-[#0B2B5B]" />
@@ -390,7 +393,7 @@ const ValidationEmptyState: React.FC<{
       case 'NO_VALIDATION_RUN':
         return (
           <ValidationEmptyState
-            action={runValidationButton('Run AI Validation', 'primary')}
+            action={runValidationButton('Run AI validation', 'primary')}
             triggerError={triggerError}
           />
         );
@@ -546,7 +549,7 @@ const ValidationEmptyState: React.FC<{
                   variant="outline"
                   size="sm"
                   onClick={() => openCodeComparison()}
-                  className="h-8 gap-1.5 rounded-lg border-[#0652CC] bg-white px-2.5 text-xs font-semibold text-[#0652CC] hover:bg-blue-50 shadow-none shrink-0"
+                  className="h-8 gap-1.5 rounded-lg border-[#0652CC] bg-white px-2.5 text-xs font-semibold text-link hover:bg-blue-50 shadow-none shrink-0"
                 >
                   <Columns2 className="h-3.5 w-3.5" />
                   <span>View Side-by-Side</span>
@@ -702,6 +705,16 @@ const ValidationEmptyState: React.FC<{
                 targetMode="review"
               />
 
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSearchParams(isSummaryView ? {} : { view: 'summary' })}
+                className="h-8 gap-1.5 rounded-full border-[#D7E2F0] bg-white px-3 text-xs font-semibold text-[#0B2B5B] hover:bg-[#F0F6FF] shadow-none"
+              >
+                <ListChecks className="h-3.5 w-3.5 text-[#0B2B5B]" aria-hidden="true" />
+                <span>{isSummaryView ? `Back to ${screen?.name || 'Program'}` : 'Validation Summary'}</span>
+              </Button>
+
 
             </div>
             <p className="mt-2 text-sm text-slate-600">
@@ -715,7 +728,7 @@ const ValidationEmptyState: React.FC<{
               <Button
                 variant="outline"
                 onClick={() => navigate(ROUTES.PROJECTS.RESULT(projectId, screenId))}
-                className="space-x-1.5 text-xs font-semibold rounded-full border-[#0652CC] text-[#0652CC] hover:bg-[#F0F6FF]"
+                className="space-x-1.5 text-xs font-semibold rounded-full border-[#0652CC] text-link hover:bg-[#F0F6FF]"
               >
                 <FileCode className="h-3.5 w-3.5" />
                 <span>View Generated Java Code</span>
@@ -726,7 +739,7 @@ const ValidationEmptyState: React.FC<{
                 type="button"
                 onClick={() => triggerValidation.mutate()}
                 disabled={validationActive || triggerValidation.isPending}
-                className="space-x-1.5 text-xs font-medium rounded-full bg-white border border-[#D7E2F0] text-[#0B2B5B] hover:bg-[#F0F6FF] hover:border-[#B8D0EB] active:bg-[#E5EFFF] shadow-none disabled:bg-slate-50 disabled:border-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition-all"
+                className="space-x-1.5 text-xs font-medium rounded-full bg-white border border-[#D7E2F0] text-[#0B2B5B] hover:bg-[#F0F6FF] hover:border-[#B8D0EB] active:bg-brand-surface shadow-none disabled:bg-slate-50 disabled:border-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition-all"
               >
                 {validationActive || triggerValidation.isPending ? (
                   <LoaderCircle className="h-3.5 w-3.5 animate-spin text-[#0B2B5B]" />
@@ -760,7 +773,15 @@ const ValidationEmptyState: React.FC<{
         </div>
       </header>
 
-      {renderState()}
+      {isSummaryView ? (
+        <ProjectValidationSummary
+          projectId={projectId}
+          isCobol={isCobol}
+          onSelectProgram={(targetScreenId) => navigate(ROUTES.PROJECTS.REVIEW(projectId, targetScreenId))}
+        />
+      ) : (
+        renderState()
+      )}
 
       {notApplicableFinding && (
         <NotApplicableModal
