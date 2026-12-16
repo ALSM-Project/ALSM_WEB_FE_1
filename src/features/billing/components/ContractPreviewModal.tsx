@@ -43,12 +43,21 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
 
   // Signing Dialog State
   const [showSignDialog, setShowSignDialog] = useState<boolean>(false);
+  const [signingStep, setSigningStep] = useState<'FORM' | 'OTP'>('FORM');
   const [signerName, setSignerName] = useState<string>('');
   const [signerTitle, setSignerTitle] = useState<string>('General Director');
   const [signerEmail, setSignerEmail] = useState<string>('');
   const [termsAgreed, setTermsAgreed] = useState<boolean>(false);
   const [signingLoading, setSigningLoading] = useState<boolean>(false);
   const [signatureDataUrl, setSignatureDataUrl] = useState<string>('');
+  const [otpCode, setOtpCode] = useState<string>('');
+  const [otpError, setOtpError] = useState<string>('');
+  const [otpCooldown, setOtpCooldown] = useState<number>(0);
+  const [otpInfo, setOtpInfo] = useState<{
+    channel: 'SMS' | 'EMAIL';
+    maskedTarget: string;
+    registeredPhone?: string;
+  } | null>(null);
   const [isDrawing, setIsDrawing] = useState<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -90,6 +99,23 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
       document.body.style.overflow = 'unset';
     };
   }, [isOpen, onClose, showSignDialog]);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setOtpCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [otpCooldown]);
+
+  useEffect(() => {
+    if (!showSignDialog) {
+      setSigningStep('FORM');
+      setOtpCode('');
+      setOtpError('');
+      setOtpInfo(null);
+    }
+  }, [showSignDialog]);
 
   const documentId = isOpen && activeTab === 'html' ? currentContract?.id || currentContract?._id : undefined;
   const preview = useDocumentPreview(documentId, billingService.getContractPreviewBlob);
@@ -156,6 +182,28 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
     setSignatureDataUrl('');
   };
 
+  const requestSigningOtp = async (contractId: string) => {
+    const res = await billingService.requestCustomerSigningOtp(contractId);
+    setOtpInfo({
+      channel: res.channel,
+      maskedTarget: res.maskedTarget,
+      registeredPhone: res.registeredPhone,
+    });
+    setOtpCooldown(res.retryAfterSeconds || 60);
+    setOtpError('');
+    setSigningStep('OTP');
+    if (res.sent) {
+      toast.info(
+        res.channel === 'SMS'
+          ? `A 6-digit OTP has been sent via SMS to ${res.maskedTarget}.`
+          : `A 6-digit OTP has been sent to ${res.maskedTarget}.`,
+        { title: 'OTP Verification Required', duration: 6000 },
+      );
+    } else {
+      toast.info(`Please wait ${res.retryAfterSeconds}s before requesting another OTP, or enter the code already sent to ${res.maskedTarget}.`);
+    }
+  };
+
   const handleExecuteSigning = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!signerName.trim() || !signerEmail.trim() || !termsAgreed) {
@@ -173,20 +221,45 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
 
     try {
       setSigningLoading(true);
+      await requestSigningOtp(contractId);
+    } catch (err: any) {
+      console.error('[ContractPreviewModal] OTP request failed:', err);
+      toast.error(err?.message || 'Unable to send OTP verification code. Please try again.', {
+        title: 'OTP Delivery Failed',
+      });
+    } finally {
+      setSigningLoading(false);
+    }
+  };
+
+  const handleConfirmOtpAndSign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanOtp = otpCode.trim();
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      setOtpError('Please enter the 6-digit OTP code.');
+      return;
+    }
+
+    const contractId = currentContract?.id || currentContract?._id;
+    if (!contractId) return;
+
+    try {
+      setSigningLoading(true);
+      setOtpError('');
       await billingService.signCustomerContract(contractId, {
         signerName: signerName.trim(),
         signerTitle: signerTitle.trim() || 'General Director',
         signerEmail: signerEmail.trim(),
-        authMethod: 'Enterprise OTP + SHA-256',
+        authMethod: otpInfo?.channel === 'SMS' ? 'Enterprise SMS OTP + SHA-256' : 'Enterprise Email OTP + SHA-256',
+        otpCode: cleanOtp,
         ...(signatureDataUrl ? { signatureImageUrl: signatureDataUrl } : {}),
-      } as any);
+      });
 
-      // Re-fetch updated contract details
       const updated = await billingService.getContractDetail(contractId);
       setCurrentContract(updated);
       setShowSignDialog(false);
       onContractUpdated?.(updated);
-      toast.success('Digital signature successful! The contract is now legally binding and bank transfer information is ready.', {
+      toast.success('Digital signature verified with OTP! The contract is now legally binding and bank transfer information is ready.', {
         title: 'Signing Successful',
         duration: 6000,
       });
@@ -200,7 +273,8 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
       const errorText =
         detailMessages.length > 0
           ? `${err.message} (${detailMessages.join('; ')})`
-          : err.message || 'Contract digital signing failed. Please verify your information.';
+          : err.message || 'Contract digital signing failed. Please verify your OTP code.';
+      setOtpError(errorText);
       toast.error(errorText, {
         title: 'Signing Failed',
       });
@@ -450,153 +524,251 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
               </button>
             </div>
 
-            <form noValidate onSubmit={handleExecuteSigning} className="space-y-4 sm:space-y-5 text-sm">
-              {/* Signer Name & Signer Title */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1.5 text-xs sm:text-sm">
-                    Authorized Representative Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    value={signerName}
-                    onChange={(e) => setSignerName(e.target.value)}
-                    required
-                    placeholder="e.g. Truong Minh Khoi"
-                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-focus font-medium text-sm"
-                  />
-                  <p className="text-xs text-slate-400 mt-1">
-                    Full legal name, do not use username
-                  </p>
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1.5 text-xs sm:text-sm">
-                    Signer Title / Position *
-                  </label>
-                  <input
-                    type="text"
-                    value={signerTitle}
-                    onChange={(e) => setSignerTitle(e.target.value)}
-                    required
-                    placeholder="e.g. General Director"
-                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-focus font-medium text-sm"
-                  />
-                </div>
-              </div>
-
-              {/* Email */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1.5 text-xs sm:text-sm">
-                  Work Email for Signed Copy & Invoices *
-                </label>
-                <input
-                  type="email"
-                  value={signerEmail}
-                  onChange={(e) => setSignerEmail(e.target.value)}
-                  required
-                  placeholder="name@company.com"
-                  className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-focus font-medium text-sm"
-                />
-              </div>
-
-              {/* Generous Signature Canvas Drawing Area */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2">
-                    <label className="font-semibold text-slate-800 text-xs sm:text-sm">
-                      Draw Digital Signature (Expanded Canvas)
+            {signingStep === 'FORM' ? (
+              <form noValidate onSubmit={handleExecuteSigning} className="space-y-4 sm:space-y-5 text-sm">
+                {/* Signer Name & Signer Title */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1.5 text-xs sm:text-sm">
+                      Authorized Representative Full Name *
                     </label>
-                    {signatureDataUrl && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        <CheckCircle2 className="w-3 h-3" /> Signature recorded
+                    <input
+                      type="text"
+                      value={signerName}
+                      onChange={(e) => setSignerName(e.target.value)}
+                      required
+                      placeholder="e.g. Truong Minh Khoi"
+                      className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-focus font-medium text-sm"
+                    />
+                    <p className="text-xs text-slate-400 mt-1">
+                      Full legal name, do not use username
+                    </p>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1.5 text-xs sm:text-sm">
+                      Signer Title / Position *
+                    </label>
+                    <input
+                      type="text"
+                      value={signerTitle}
+                      onChange={(e) => setSignerTitle(e.target.value)}
+                      required
+                      placeholder="e.g. General Director"
+                      className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-focus font-medium text-sm"
+                    />
+                  </div>
+                </div>
+
+                {/* Email */}
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1.5 text-xs sm:text-sm">
+                    Work Email for Signed Copy & Invoices *
+                  </label>
+                  <input
+                    type="email"
+                    value={signerEmail}
+                    onChange={(e) => setSignerEmail(e.target.value)}
+                    required
+                    placeholder="name@company.com"
+                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-focus font-medium text-sm"
+                  />
+                </div>
+
+                {/* Generous Signature Canvas Drawing Area */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <label className="font-semibold text-slate-800 text-xs sm:text-sm">
+                        Draw Digital Signature (Expanded Canvas)
+                      </label>
+                      {signatureDataUrl && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                          <CheckCircle2 className="w-3 h-3" /> Signature recorded
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={clearCanvas}
+                      className="text-xs text-red-600 hover:text-red-700 flex items-center gap-1.5 font-medium px-2.5 py-1 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                    >
+                      <Eraser className="w-3.5 h-3.5" /> Clear & Redraw
+                    </button>
+                  </div>
+
+                  <div className="border-2 border-dashed border-slate-300 hover:border-blue-400 transition-colors rounded-2xl bg-slate-50/70 p-2 relative touch-none shadow-inner">
+                    <canvas
+                      ref={canvasRef}
+                      width={960}
+                      height={320}
+                      onMouseDown={startDrawing}
+                      onMouseMove={draw}
+                      onMouseUp={stopDrawing}
+                      onMouseLeave={stopDrawing}
+                      onTouchStart={startDrawing}
+                      onTouchMove={draw}
+                      onTouchEnd={stopDrawing}
+                      className="w-full h-52 sm:h-60 bg-white rounded-xl cursor-crosshair block shadow-xs"
+                    />
+
+                    {/* Guide line inside canvas (Signing Baseline) */}
+                    <div className="absolute left-6 right-6 bottom-8 pointer-events-none flex items-center justify-between border-b border-dashed border-slate-300 pb-1">
+                      <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                        ✍️ Sign along this line
                       </span>
+                      <span className="text-[11px] font-mono text-slate-400">
+                        Party B Representative / Signatory
+                      </span>
+                    </div>
+
+                    {!signatureDataUrl && (
+                      <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center text-slate-400 text-xs sm:text-sm gap-1 pb-6">
+                        <FileSignature className="w-8 h-8 text-slate-300 mb-1" />
+                        <span className="font-medium text-slate-500">Use mouse, stylus, or touch to draw signature</span>
+                        <span className="text-xs text-slate-400">Expanded canvas for easy signing</span>
+                      </div>
                     )}
                   </div>
+                </div>
+
+                {/* Confirmation check */}
+                <div className="p-3.5 bg-blue-50/70 border border-blue-200/80 rounded-2xl flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    id="modal-terms-check"
+                    checked={termsAgreed}
+                    onChange={(e) => setTermsAgreed(e.target.checked)}
+                    required
+                    className="mt-1 rounded-md border-slate-300 text-blue-600 focus:ring-focus cursor-pointer w-4 h-4"
+                  />
+                  <label htmlFor="modal-terms-check" className="text-xs sm:text-sm text-slate-700 leading-relaxed cursor-pointer select-none">
+                    I confirm that I am an authorized representative of Party B, have reviewed the full contract, and agree to officially sign electronically with SHA-256 cryptographic proof.
+                  </label>
+                </div>
+
+                {/* Actions */}
+                <div className="flex items-center justify-end gap-3 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowSignDialog(false)}
+                    disabled={signingLoading}
+                    className="h-10 sm:h-11 px-5 text-sm"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={signingLoading || !termsAgreed}
+                    className="h-10 sm:h-11 bg-primary hover:bg-primary-hover text-white font-bold text-sm px-6 rounded-xl shadow-md cursor-pointer"
+                  >
+                    {signingLoading ? (
+                      'Sending OTP...'
+                    ) : (
+                      <span className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4" /> Confirm & Sign Digitally Now
+                      </span>
+                    )}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <form noValidate onSubmit={handleConfirmOtpAndSign} className="space-y-5 text-sm">
+                <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 text-blue-900 space-y-1.5">
+                  <div className="font-bold text-sm flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-blue-700 shrink-0" />
+                    <span>Xác thực mã OTP ký hợp đồng</span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-blue-800 leading-relaxed">
+                    {otpInfo?.channel === 'SMS' ? (
+                      <>
+                        Mã OTP gồm 6 chữ số đã được gửi qua SMS tới số điện thoại đăng ký{' '}
+                        <strong className="font-mono">{otpInfo.maskedTarget}</strong>.
+                      </>
+                    ) : (
+                      <>
+                        Mã OTP gồm 6 chữ số đã được gửi tới email{' '}
+                        <strong className="font-mono">{otpInfo?.maskedTarget}</strong>
+                        {otpInfo?.registeredPhone
+                          ? ` (cổng SMS chưa cấu hình cho SĐT đăng ký ${otpInfo.registeredPhone})`
+                          : ''}.
+                      </>
+                    )}
+                  </p>
+                </div>
+
+                <div>
+                  <label htmlFor="contract-signing-otp" className="block font-semibold text-slate-700 mb-2 text-xs sm:text-sm">
+                    Nhập mã OTP 6 chữ số *
+                  </label>
+                  <input
+                    id="contract-signing-otp"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    autoFocus
+                    value={otpCode}
+                    onChange={(e) => {
+                      setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                      setOtpError('');
+                    }}
+                    placeholder="000000"
+                    className="w-full px-4 py-3 border border-slate-300 rounded-xl text-center text-2xl font-mono font-bold tracking-[0.5em] text-slate-900 focus:outline-none focus:ring-2 focus:ring-focus"
+                  />
+                  {otpError && (
+                    <p role="alert" className="mt-2 text-xs font-medium text-rose-600">{otpError}</p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-slate-600">
+                  <span>Mã OTP có hiệu lực trong 5 phút.</span>
                   <button
                     type="button"
-                    onClick={clearCanvas}
-                    className="text-xs text-red-600 hover:text-red-700 flex items-center gap-1.5 font-medium px-2.5 py-1 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                    disabled={signingLoading || otpCooldown > 0}
+                    onClick={() => {
+                      const id = currentContract?.id || currentContract?._id;
+                      if (id) {
+                        setSigningLoading(true);
+                        void requestSigningOtp(id)
+                          .catch((err: any) => setOtpError(err?.message || 'Không thể gửi lại OTP.'))
+                          .finally(() => setSigningLoading(false));
+                      }
+                    }}
+                    className="font-semibold text-blue-700 hover:underline disabled:text-slate-400 disabled:no-underline cursor-pointer"
                   >
-                    <Eraser className="w-3.5 h-3.5" /> Clear & Redraw
+                    {otpCooldown > 0 ? `Gửi lại OTP sau ${otpCooldown}s` : 'Gửi lại mã OTP'}
                   </button>
                 </div>
 
-                <div className="border-2 border-dashed border-slate-300 hover:border-blue-400 transition-colors rounded-2xl bg-slate-50/70 p-2 relative touch-none shadow-inner">
-                  <canvas
-                    ref={canvasRef}
-                    width={960}
-                    height={320}
-                    onMouseDown={startDrawing}
-                    onMouseMove={draw}
-                    onMouseUp={stopDrawing}
-                    onMouseLeave={stopDrawing}
-                    onTouchStart={startDrawing}
-                    onTouchMove={draw}
-                    onTouchEnd={stopDrawing}
-                    className="w-full h-52 sm:h-60 bg-white rounded-xl cursor-crosshair block shadow-xs"
-                  />
-
-                  {/* Guide line inside canvas (Signing Baseline) */}
-                  <div className="absolute left-6 right-6 bottom-8 pointer-events-none flex items-center justify-between border-b border-dashed border-slate-300 pb-1">
-                    <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                      ✍️ Sign along this line
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-400">
-                      Party B Representative / Signatory
-                    </span>
-                  </div>
-
-                  {!signatureDataUrl && (
-                    <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center text-slate-400 text-xs sm:text-sm gap-1 pb-6">
-                      <FileSignature className="w-8 h-8 text-slate-300 mb-1" />
-                      <span className="font-medium text-slate-500">Use mouse, stylus, or touch to draw signature</span>
-                      <span className="text-xs text-slate-400">Expanded canvas for easy signing</span>
-                    </div>
-                  )}
+                <div className="flex items-center justify-end gap-3 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setSigningStep('FORM');
+                      setOtpError('');
+                    }}
+                    disabled={signingLoading}
+                    className="h-10 sm:h-11 px-5 text-sm"
+                  >
+                    Quay lại
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={signingLoading || otpCode.trim().length !== 6}
+                    className="h-10 sm:h-11 bg-primary hover:bg-primary-hover text-white font-bold text-sm px-6 rounded-xl shadow-md cursor-pointer"
+                  >
+                    {signingLoading ? (
+                      'Verifying OTP & Signing...'
+                    ) : (
+                      <span className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4" /> Xác nhận OTP &amp; Ký hợp đồng
+                      </span>
+                    )}
+                  </Button>
                 </div>
-              </div>
-
-              {/* Confirmation check */}
-              <div className="p-3.5 bg-blue-50/70 border border-blue-200/80 rounded-2xl flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  id="modal-terms-check"
-                  checked={termsAgreed}
-                  onChange={(e) => setTermsAgreed(e.target.checked)}
-                  required
-                  className="mt-1 rounded-md border-slate-300 text-blue-600 focus:ring-focus cursor-pointer w-4 h-4"
-                />
-                <label htmlFor="modal-terms-check" className="text-xs sm:text-sm text-slate-700 leading-relaxed cursor-pointer select-none">
-                  I confirm that I am an authorized representative of Party B, have reviewed the full contract, and agree to officially sign electronically with SHA-256 cryptographic proof.
-                </label>
-              </div>
-
-              {/* Actions */}
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowSignDialog(false)}
-                  disabled={signingLoading}
-                  className="h-10 sm:h-11 px-5 text-sm"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={signingLoading || !termsAgreed}
-                  className="h-10 sm:h-11 bg-primary hover:bg-primary-hover text-white font-bold text-sm px-6 rounded-xl shadow-md cursor-pointer"
-                >
-                  {signingLoading ? (
-                    'Signing Digitally...'
-                  ) : (
-                    <span className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4" /> Confirm & Sign Digitally Now
-                    </span>
-                  )}
-                </Button>
-              </div>
-            </form>
+              </form>
+            )}
           </div>
         </div>
       )}

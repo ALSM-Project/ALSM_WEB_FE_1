@@ -229,6 +229,17 @@ export class BillingService {
     return apiClient.get(`/enterprise-contracts/${contractIdOrNumber}`);
   }
 
+  async requestCustomerSigningOtp(contractId: string): Promise<{
+    sent: boolean;
+    channel: 'SMS' | 'EMAIL';
+    maskedTarget: string;
+    registeredPhone?: string;
+    retryAfterSeconds: number;
+    expiresInSeconds: number;
+  }> {
+    return apiClient.post(`/enterprise-contracts/${encodeURIComponent(contractId)}/customer-sign/request-otp`);
+  }
+
   async signCustomerContract(
     contractId: string,
     data: {
@@ -237,6 +248,7 @@ export class BillingService {
       signerEmail: string;
       authMethod?: string;
       signatureImageUrl?: string;
+      otpCode?: string;
     },
   ): Promise<any> {
     return apiClient.post(`/enterprise-contracts/${contractId}/customer-sign`, data);
