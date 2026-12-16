@@ -29,6 +29,10 @@ export const ContractSigningPage: React.FC = () => {
   const [agreed, setAgreed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [signSuccess, setSignSuccess] = useState(false);
+  const [signingStep, setSigningStep] = useState<'FORM' | 'OTP'>('FORM');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpError, setOtpError] = useState('');
+  const [otpInfo, setOtpInfo] = useState<{ channel: 'SMS' | 'EMAIL'; maskedTarget: string; registeredPhone?: string } | null>(null);
 
   useEffect(() => {
     if (!contractId) return;
@@ -66,17 +70,46 @@ export const ContractSigningPage: React.FC = () => {
 
     try {
       setIsSubmitting(true);
+      const res = await billingService.requestCustomerSigningOtp(contractId!);
+      setOtpInfo({ channel: res.channel, maskedTarget: res.maskedTarget, registeredPhone: res.registeredPhone });
+      setOtpCode('');
+      setOtpError('');
+      setSigningStep('OTP');
+    } catch (err: any) {
+      console.error('Failed to send contract signing OTP:', err);
+      toast.error(err.message || 'Unable to send OTP verification code. Please try again.', {
+        title: 'OTP Error',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleConfirmOtpSign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanOtp = otpCode.trim();
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      setOtpError('Please enter the 6-digit OTP code.');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      setOtpError('');
       const updated = await billingService.signCustomerContract(contractId!, {
         signerName,
         signerTitle,
         signerEmail,
-        authMethod: 'Enterprise Multi-Factor + Digital Signature (E-Sign)',
+        authMethod: otpInfo?.channel === 'SMS' ? 'Enterprise SMS OTP + Digital Signature (E-Sign)' : 'Enterprise Email OTP + Digital Signature (E-Sign)',
+        otpCode: cleanOtp,
       });
       setContract(updated);
       setSignSuccess(true);
     } catch (err: any) {
       console.error('Failed to sign contract:', err);
-      toast.error(err.message || 'Contract signing failed. Please try again.', {
+      const msg = err.message || 'Contract signing failed. Please try again.';
+      setOtpError(msg);
+      toast.error(msg, {
         title: 'Signing Error',
       });
     } finally {
@@ -382,7 +415,7 @@ export const ContractSigningPage: React.FC = () => {
                   </div>
                 </div>
               </div>
-            ) : (
+            ) : signingStep === 'FORM' ? (
               <form noValidate onSubmit={handleSign} className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-4">
                 <h4 className="font-bold text-slate-800 text-sm">Enter authorized representative signing info:</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -447,6 +480,41 @@ export const ContractSigningPage: React.FC = () => {
                         Sign Electronic Contract Now
                       </>
                     )}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <form noValidate onSubmit={handleConfirmOtpSign} className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-4">
+                <h4 className="font-bold text-slate-800 text-sm">Xác thực mã OTP 6 chữ số để hoàn tất ký hợp đồng</h4>
+                <p className="text-xs text-slate-600">
+                  {otpInfo?.channel === 'SMS'
+                    ? `Mã OTP đã được gửi qua SMS tới số điện thoại đăng ký ${otpInfo.maskedTarget}.`
+                    : `Mã OTP đã được gửi tới email ${otpInfo?.maskedTarget}${otpInfo?.registeredPhone ? ` (cổng SMS chưa cấu hình cho SĐT đăng ký ${otpInfo.registeredPhone})` : ''}.`}
+                </p>
+                <Input
+                  label="Mã OTP (6 chữ số) *"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={otpCode}
+                  onChange={(e) => {
+                    setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    setOtpError('');
+                  }}
+                  placeholder="000000"
+                  required
+                />
+                {otpError && <p role="alert" className="text-xs font-medium text-rose-600">{otpError}</p>}
+                <div className="pt-2 flex justify-end gap-2">
+                  <Button type="button" variant="outline" onClick={() => setSigningStep('FORM')} disabled={isSubmitting}>
+                    Quay lại
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={isSubmitting || otpCode.trim().length !== 6}
+                    className="bg-primary hover:bg-primary-hover active:bg-primary-active text-white px-6 py-2.5 flex items-center gap-2 font-bold shadow-md"
+                  >
+                    {isSubmitting ? 'Đang xác thực OTP...' : 'Xác nhận OTP & Ký hợp đồng'}
                   </Button>
                 </div>
               </form>

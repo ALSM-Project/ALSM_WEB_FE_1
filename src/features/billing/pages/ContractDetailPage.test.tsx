@@ -7,6 +7,7 @@ import { billingService } from '../services/billing.service';
 vi.mock('../services/billing.service', () => ({
   billingService: {
     getContractDetail: vi.fn(),
+    requestCustomerSigningOtp: vi.fn(),
     signCustomerContract: vi.fn(),
     submitContractPayment: vi.fn(),
     confirmContractPayment: vi.fn(),
@@ -288,6 +289,53 @@ describe('ContractDetailPage', () => {
       await screen.findAllByText(/ALSM-CTR-2026-C477/);
       await new Promise((resolve) => setTimeout(resolve, 300));
       expect(screen.queryByText(/Redirecting automatically/)).not.toBeInTheDocument();
+    });
+  });
+
+  it('requests OTP after signing confirmation and submits OTP to complete customer signature', async () => {
+    vi.mocked(billingService.getContractDetail)
+      .mockResolvedValueOnce(mockUnsignedContract)
+      .mockResolvedValue(mockSignedContract);
+    vi.mocked(billingService.requestCustomerSigningOtp).mockResolvedValue({
+      sent: true,
+      channel: 'SMS',
+      maskedTarget: '+84******459',
+      retryAfterSeconds: 60,
+      expiresInSeconds: 300,
+    });
+    vi.mocked(billingService.signCustomerContract).mockResolvedValue(mockSignedContract);
+
+    render(
+      <MemoryRouter initialEntries={['/contracts/ctr-001']}>
+        <Routes><Route path="/contracts/:contractId" element={<ContractDetailPage />} /></Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Preview Contract$/i }))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: /Sign Contract Now/i }));
+
+    const confirmCheckbox = await screen.findByLabelText(/I confirm that I am an authorized representative/i);
+    fireEvent.click(confirmCheckbox);
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & Sign Digitally Now/i }));
+
+    await waitFor(() => {
+      expect(billingService.requestCustomerSigningOtp).toHaveBeenCalledWith('ctr-001');
+    });
+
+    const otpInput = await screen.findByLabelText(/Nhập mã OTP 6 chữ số/i);
+    expect(screen.getByText(/\+84\*\*\*\*\*\*459/)).toBeInTheDocument();
+
+    fireEvent.change(otpInput, { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận OTP & Ký hợp đồng/i }));
+
+    await waitFor(() => {
+      expect(billingService.signCustomerContract).toHaveBeenCalledWith(
+        'ctr-001',
+        expect.objectContaining({
+          signerName: 'Truong Minh Khoi',
+          otpCode: '123456',
+        }),
+      );
     });
   });
 });
