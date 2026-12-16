@@ -72,6 +72,10 @@ export interface CodeLocation {
 }
 
 export interface ValidationRun {
+  truncatedFileCount?: number;
+  stale?: boolean;
+  waitReason?: 'AI_QUOTA' | 'TENANT_CAPACITY';
+  eligibleAt?: string;
   id: string;
   organizationId: string;
   projectId: string;

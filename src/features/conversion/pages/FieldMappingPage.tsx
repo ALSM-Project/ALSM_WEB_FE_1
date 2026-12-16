@@ -7,6 +7,7 @@ import { validationService } from '../services/validation.service';
 import type { FieldMapping } from '../types/conversion';
 import { ROUTES } from '@/shared/constants/routes';
 import { Input } from '@/shared/ui/Input';
+import { NumericInput } from '@/shared/ui/NumericInput';
 import { Button } from '@/shared/ui/Button';
 import { LiveTsxRenderer } from '../components/LiveTsxRenderer';
 import { CodeEditor } from '../components/CodeEditor';
@@ -265,7 +266,6 @@ export const FieldMappingPage: React.FC = () => {
       <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Automated Field Mapping</h1>
-          <p className="text-xs text-slate-500 mt-1">Configure structural component mapping and field validation rules between legacy fields and target React props.</p>
         </div>
 
         <div className="flex space-x-2.5 flex-wrap gap-2">
@@ -291,7 +291,7 @@ export const FieldMappingPage: React.FC = () => {
             <Button
               onClick={handleSaveCode}
               isLoading={loading}
-              className="space-x-1.5 text-xs font-semibold bg-[#244A70] hover:bg-[#1B3856]"
+              className="space-x-1.5 text-xs font-semibold bg-primary hover:bg-primary-hover"
             >
               <Save className="w-4 h-4" />
               <span>Save Code & Proceed to AI Validation</span>
@@ -301,7 +301,7 @@ export const FieldMappingPage: React.FC = () => {
               onClick={handleSave}
               isLoading={loading}
               disabled={mappingsLoading}
-              className="space-x-1.5 text-xs font-semibold bg-[#244A70] hover:bg-[#1B3856]"
+              className="space-x-1.5 text-xs font-semibold bg-primary hover:bg-primary-hover"
             >
               <Save className="w-4 h-4" />
               <span>Save & Re-convert (Create Version v2)</span>
@@ -374,7 +374,7 @@ export const FieldMappingPage: React.FC = () => {
                   size="sm"
                   onClick={handleSaveCode}
                   isLoading={loading}
-                  className="text-xs font-semibold px-3 py-1 bg-[#244A70] hover:bg-[#1B3856] text-white space-x-1"
+                  className="text-xs font-semibold px-3 py-1 bg-primary hover:bg-primary-hover text-white space-x-1"
                 >
                   <Save className="w-4 h-4" />
                   <span>Save Code & Proceed to AI Validation &rarr;</span>
@@ -428,7 +428,7 @@ export const FieldMappingPage: React.FC = () => {
           No field mapping has been saved for this screen yet.
         </div>
       ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 min-w-0">
         <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-4 shadow-sm">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Legacy Source Fields</h3>
 
@@ -467,7 +467,7 @@ export const FieldMappingPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-6 space-y-6 shadow-sm">
+        <div className="xl:col-span-2 bg-white border border-slate-200 rounded-xl p-6 space-y-6 shadow-sm min-w-0">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Component Mapping & Validation — <span className="font-mono text-slate-900 font-bold">{selectedMapping.legacyField.name}</span>
           </h3>
@@ -530,17 +530,21 @@ export const FieldMappingPage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
+              <NumericInput
                 label="Min Length"
-                type="number"
-                value={selectedMapping.componentMapping.minLength}
-                onChange={(e) => handleUpdateCurrent('minLength', parseInt(e.target.value) || 0)}
+                integer
+                min={0}
+                validateOnBlur
+                value={selectedMapping.componentMapping.minLength ?? ''}
+                onValueChange={(val) => handleUpdateCurrent('minLength', val === '' ? undefined : val)}
               />
-              <Input
+              <NumericInput
                 label="Max Length"
-                type="number"
-                value={selectedMapping.componentMapping.maxLength}
-                onChange={(e) => handleUpdateCurrent('maxLength', parseInt(e.target.value) || 0)}
+                integer
+                min={0}
+                validateOnBlur
+                value={selectedMapping.componentMapping.maxLength ?? ''}
+                onValueChange={(val) => handleUpdateCurrent('maxLength', val === '' ? undefined : val)}
               />
             </div>
 

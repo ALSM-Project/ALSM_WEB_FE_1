@@ -161,7 +161,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
               <button
                 type="button"
                 onClick={() => { setStep('PHONE'); setError(''); }}
-                className="text-blue-600 underline hover:text-blue-800"
+                className="text-link underline hover:text-link-hover"
               >
                 Change number
               </button>
@@ -198,7 +198,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                 type="button"
                 onClick={() => void handleRequestOtp()}
                 disabled={cooldown > 0 || loading}
-                className="text-xs font-medium text-blue-600 hover:text-blue-800 disabled:text-slate-400"
+                className="text-xs font-medium text-link hover:text-link-hover disabled:text-slate-400"
               >
                 {cooldown > 0 ? `Resend in (${cooldown}s)` : 'Resend OTP Code'}
               </button>

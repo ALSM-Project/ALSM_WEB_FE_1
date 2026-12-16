@@ -33,7 +33,7 @@ export const UnsupportedProjectState: React.FC<UnsupportedProjectStateProps> = (
       <div className="pt-2">
         <Button
           onClick={() => navigate(backUrl)}
-          className="bg-[#244A70] hover:bg-[#1B3856] text-white text-xs font-bold space-x-2 shadow-xs"
+          className="bg-primary hover:bg-primary-hover text-white text-xs font-bold space-x-2 shadow-xs"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{backLabel}</span>

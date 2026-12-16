@@ -210,7 +210,7 @@ export const FeedbackPage: React.FC = () => {
                       onClick={() => setRating(starValue)}
                       onMouseEnter={() => setHoverRating(starValue)}
                       onMouseLeave={() => setHoverRating(0)}
-                      className="p-1.5 rounded-lg transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-[#244A70]/40 cursor-pointer"
+                      className="p-1.5 rounded-lg transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-focus/40 cursor-pointer"
                     >
                       <Star
                         className={`w-7 h-7 transition-colors ${
@@ -243,7 +243,7 @@ export const FeedbackPage: React.FC = () => {
               id="feedback-category"
               value={category}
               onChange={(e) => setCategory(e.target.value as FeedbackCategory)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#244A70] focus:outline-none focus:ring-2 focus:ring-[#244A70]/20"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/20"
             >
               {FEEDBACK_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
@@ -268,7 +268,7 @@ export const FeedbackPage: React.FC = () => {
               onChange={(e) => setDescription(e.target.value)}
               maxLength={4000}
               placeholder="Describe what worked well, what could be improved, or any issue you encountered..."
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#244A70] focus:outline-none focus:ring-2 focus:ring-[#244A70]/20 resize-y"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/20 resize-y"
             />
             <p className="text-xs text-slate-500 text-right">{description.length}/4000</p>
           </div>
@@ -339,7 +339,7 @@ export const FeedbackPage: React.FC = () => {
               type="submit"
               isLoading={submitting}
               disabled={submitting || uploading}
-              className="inline-flex items-center gap-1.5 bg-[#244A70] hover:bg-[#1B3856] text-white"
+              className="inline-flex items-center gap-1.5 bg-primary hover:bg-primary-hover text-white"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Submit Feedback</span>
@@ -352,9 +352,6 @@ export const FeedbackPage: React.FC = () => {
       <div className="w-full bg-white border border-slate-200 rounded-xl p-6 sm:p-8 shadow-xs space-y-5">
         <div>
           <h2 className="text-lg font-bold text-slate-900 tracking-tight">Feedback History</h2>
-          <p className="mt-1 text-xs sm:text-sm text-slate-600">
-            Track the review status of your submitted feedback.
-          </p>
         </div>
 
         {historyLoading ? (

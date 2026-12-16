@@ -57,7 +57,7 @@ export const Modal: React.FC<ModalProps> = ({
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidths[effectiveMaxWidth] || 'max-w-xl'} bg-white border border-[#DCE3EC] rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[90vh] my-auto ${className}`}
+        className={`w-full ${maxWidths[effectiveMaxWidth] || 'max-w-xl'} max-w-[calc(100vw-1.5rem)] bg-white border border-[#DCE3EC] rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[90dvh] my-auto ${className}`}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}

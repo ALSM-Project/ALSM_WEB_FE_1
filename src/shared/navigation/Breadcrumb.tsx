@@ -16,7 +16,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ items: propItems, custom
   const { navigation } = useNavigation();
 
   const menuItems = navigation?.sidebarNav || [];
-  const rawItems = customItems || propItems || getBreadcrumbsFromRoute(location.pathname, menuItems);
+  const rawItems = customItems || propItems || getBreadcrumbsFromRoute(location.pathname + location.search, menuItems);
   const items = rawItems.map((item) => ({
     ...item,
     path: item.path || item.href,
@@ -40,7 +40,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ items: propItems, custom
             {item.path && !isLast ? (
               <Link
                 to={item.path}
-                className="hover:text-[#0652CC] text-[#6B778C] font-medium text-xs transition-colors truncate max-w-[200px]"
+                className="hover:text-link-hover text-[#6B778C] font-medium text-xs transition-colors truncate max-w-[200px]"
               >
                 {item.label}
               </Link>

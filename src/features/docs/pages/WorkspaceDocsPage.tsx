@@ -194,7 +194,7 @@ public class AccountProcessorService {
                 placeholder="Search docs..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-8 pl-9 pr-3 py-0 bg-[#F7F9FC] border border-[#D9E2EC] rounded-xl text-xs text-[#091E42] focus:bg-white focus:border-[#0652CC] outline-none"
+                className="w-full h-8 pl-9 pr-3 py-0 bg-[#F7F9FC] border border-[#D9E2EC] rounded-xl text-xs text-[#091E42] focus:bg-white focus:border-focus outline-none"
               />
             </div>
 
@@ -219,8 +219,8 @@ public class AccountProcessorService {
                           }}
                           className={`flex items-center space-x-2.5 px-3 py-2 text-xs font-semibold rounded-xl transition-colors ${
                             isActive
-                              ? 'bg-[#E8F1FF] text-[#0652CC] border border-blue-200'
-                              : 'text-[#42526E] hover:bg-[#F7F9FC] hover:text-[#091E42]'
+                              ? 'bg-brand-surface text-link border border-blue-200'
+                              : 'text-[#42526E] hover:bg-[#F7F9FC] hover:text-link-hover'
                           }`}
                         >
                           {Icon && <Icon className="w-3.5 h-3.5 shrink-0" />}

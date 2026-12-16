@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   CheckCircle2,
   ShieldCheck,
@@ -20,12 +20,13 @@ import {
   type ValidationRun,
 } from '@/features/conversion/types/validation';
 import type { LegacyScreen } from '../types/screen';
+import { settleValidationRequests } from '../utils/validationRequestPool';
 
 export interface ValidateBuildViewProps {
   projectId?: string;
   projectName?: string;
   programs?: LegacyScreen[];
-  onProceedToReview: (screenId?: string) => void;
+  onProceedToReview: (screenId?: string, options?: { summary?: boolean }) => void;
   onRunAiValidation?: () => void | Promise<void>;
 }
 
@@ -50,6 +51,34 @@ function selectLatestRun(runs: ValidationRun[]): ValidationRun | null {
 
 function formatTriggerError(err: unknown): string {
   if (err instanceof ApiError) {
+    switch (err.code) {
+      case 'AI_ORGANIZATION_INACTIVE':
+        return 'Ask a platform administrator to verify your workspace status before running AI validation.';
+      case 'AI_ORGANIZATION_TRIAL':
+        return 'Your workspace is on trial. If you have an active contract, ask an administrator to check its workspace link.';
+      case 'AI_ORGANIZATION_SUSPENDED':
+        return 'Your workspace is suspended. Contact a platform administrator to restore service.';
+      case 'AI_DEMO_PROJECT_UNSUPPORTED':
+        return 'External AI is unavailable for demo projects.';
+      case 'AI_ORGANIZATION_CONSENT_REQUIRED':
+        return 'Ask an organization owner or admin to approve AI validation in AI processing consent.';
+      case 'AI_PLATFORM_ENTITLEMENT_REQUIRED':
+      case 'VALIDATION_ORG_AI_DISABLED':
+        return 'Ask a platform administrator to enable AI validation for your organization.';
+      case 'AI_CONTRACT_ENTITLEMENT_REQUIRED':
+        return 'This project needs an active contract that covers AI validation.';
+      case 'CONTRACT_ACCESS_RESTRICTED':
+        return 'Your contract currently restricts AI validation. Check its access status.';
+      case 'CONVERSION_PROJECT_ASSIGNMENT_REQUIRED':
+        return 'You need a project assignment to run AI validation.';
+      case 'AI_PROJECT_ACCESS_DENIED':
+        return 'AI validation is unavailable for this account or project.';
+      case 'VALIDATION_AI_DISABLED':
+        return 'AI validation is turned off in this environment.';
+      case 'VALIDATION_AI_PROVIDER_UNAPPROVED':
+      case 'AI_PROVIDER_PROFILE_UNAPPROVED':
+        return 'AI provider approval is incomplete. Contact a platform administrator.';
+    }
     if (err.status === 400) return 'Conversion is not eligible for AI validation.';
     if (err.status === 403) return 'You do not have permission to run AI validation.';
     if (err.status === 404) return 'Conversion or project could not be found.';
@@ -68,7 +97,32 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
 }) => {
   const [isTriggeringAi, setIsTriggeringAi] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [readiness, setReadiness] = useState<{ projectId: string; issue: string | null } | null>(null);
+  const [readinessAttempt, setReadinessAttempt] = useState(0);
   const [selectedScope, setSelectedScope] = useState<string>('ALL');
+  const [hydrating, setHydrating] = useState(false);
+  const submitting = useRef(false);
+  const polling = useRef(false);
+  const workspace = useRef(projectId);
+  workspace.current = projectId;
+
+  const useReadinessCheck = Boolean(projectId && !onRunAiValidation);
+  const readinessPending = useReadinessCheck && readiness?.projectId !== projectId;
+  const readinessIssue = useReadinessCheck && readiness?.projectId === projectId ? readiness?.issue : null;
+
+  useEffect(() => {
+    if (!projectId || onRunAiValidation) return;
+    let cancelled = false;
+    void validationService.checkAiValidationReadiness(projectId).then(
+      () => {
+        if (!cancelled) setReadiness({ projectId, issue: null });
+      },
+      (error: unknown) => {
+        if (!cancelled) setReadiness({ projectId, issue: formatTriggerError(error) });
+      },
+    );
+    return () => { cancelled = true; };
+  }, [projectId, onRunAiValidation, readinessAttempt]);
 
   const [completedJobsByScreen, setCompletedJobsByScreen] = useState<
     Record<string, ConversionJob>
@@ -81,6 +135,9 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
     if (typeof conversionService?.getProjectConversions !== 'function') return;
 
     let cancelled = false;
+    setHydrating(true);
+    setRunsByJobId({});
+    setCompletedJobsByScreen({});
     const load = async () => {
       try {
         const jobs = await conversionService.getProjectConversions(projectId);
@@ -104,11 +161,11 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
           uniqueJobs.length > 0 &&
           typeof validationService?.listValidationRuns === 'function'
         ) {
-          const results = await Promise.allSettled(
-            uniqueJobs.map(async (job) => ({
+          const results = await settleValidationRequests(
+            uniqueJobs, async (job) => ({
               jobId: job.id,
               runs: await validationService.listValidationRuns(projectId, job.id),
-            })),
+            }), () => cancelled,
           );
           if (cancelled) return;
           const nextRuns: Record<string, ValidationRun> = {};
@@ -124,6 +181,8 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
         }
       } catch {
         // Keep UI resilient if conversion history fails to load
+      } finally {
+        if (!cancelled) setHydrating(false);
       }
     };
 
@@ -143,25 +202,32 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
     if (!projectId || activeRuns.length === 0) return;
     if (typeof validationService?.getValidationRun !== 'function') return;
 
+    let cancelled = false;
     const timer = setInterval(() => {
-      void Promise.allSettled(
-        activeRuns.map((run) => validationService.getValidationRun(projectId, run.id)),
+      if (polling.current) return;
+      polling.current = true;
+      void settleValidationRequests(
+        activeRuns, (run) => validationService.getValidationRun(projectId, run.id), () => cancelled,
       ).then((results) => {
+        if (cancelled) return;
         setRunsByJobId((prev) => {
           const next = { ...prev };
           let changed = false;
           for (const res of results) {
             if (res.status === 'fulfilled' && res.value) {
-              next[res.value.conversionJobId] = res.value;
-              changed = true;
+              const current = prev[res.value.conversionJobId];
+              if (current?.id === res.value.id) {
+                next[res.value.conversionJobId] = res.value;
+                changed = true;
+              }
             }
           }
           return changed ? next : prev;
         });
-      });
+      }).finally(() => { polling.current = false; });
     }, 3000);
 
-    return () => clearInterval(timer);
+    return () => { cancelled = true; clearInterval(timer); };
   }, [projectId, activeRuns]);
 
   const programEntries: ProgramValidationEntry[] = useMemo(() => {
@@ -192,12 +258,16 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
   );
 
   const isAiRunning = isTriggeringAi || activeRuns.length > 0;
+  const isAiProcessing =
+    isTriggeringAi || activeRuns.some((run) => run.status === ValidationRunStatus.PROCESSING);
+  const quotaWaiting = activeRuns.filter((run) => run.waitReason === 'AI_QUOTA').length;
 
   const summaryStats = useMemo(() => {
     const runs = completedEntries
       .map((e) => e.run)
       .filter((r): r is ValidationRun => Boolean(r));
-    const completed = runs.filter((r) => r.status === ValidationRunStatus.COMPLETED);
+    const completed = runs.filter((r) => !r.stale && !r.truncatedFileCount && r.status === ValidationRunStatus.COMPLETED &&
+      (!r.executionOutcome || r.executionOutcome === 'AI_COMPLETED'));
     const failed = runs.filter((r) => r.status === ValidationRunStatus.FAILED);
     const totalFindings = completed.reduce((sum, r) => sum + (r.findingCount ?? 0), 0);
     return {
@@ -205,21 +275,27 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
       startedCount: runs.length,
       completedCount: completed.length,
       failedCount: failed.length,
+      staleCount: runs.filter((r) => r.stale).length,
+      partialContextCount: runs.filter((r) => !r.stale && r.truncatedFileCount).length,
+      fallbackCount: runs.filter((r) => !r.stale && r.status === ValidationRunStatus.COMPLETED &&
+        r.executionOutcome && r.executionOutcome !== 'AI_COMPLETED').length,
       totalFindings,
     };
   }, [completedEntries]);
 
-  const handleRunAiValidation = async () => {
-    if (isAiRunning) return;
+  const handleRunAiValidation = async (failedOnly = false) => {
+    if (isAiRunning || submitting.current || readinessPending || readinessIssue || (hydrating && !onRunAiValidation)) return;
     setAiError(null);
 
     if (onRunAiValidation) {
+      submitting.current = true;
       setIsTriggeringAi(true);
       try {
         await onRunAiValidation();
       } catch (err) {
         setAiError(formatTriggerError(err));
       } finally {
+        submitting.current = false;
         setIsTriggeringAi(false);
       }
       return;
@@ -230,43 +306,51 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
       return;
     }
 
-    const targets =
+    const selected =
       selectedScope === 'ALL'
         ? completedEntries
         : completedEntries.filter((e) => e.screenId === selectedScope);
+    const targets = failedOnly ? selected.filter((entry) => entry.run?.status === ValidationRunStatus.FAILED) : selected;
 
     if (targets.length === 0) {
-      setAiError(
-        'No completed conversions found yet. Complete Stage 3 (Convert to Java) before running AI Code Validator.',
-      );
+      setAiError(failedOnly ? 'No failed validations in this selection.' : 'Convert a program before validating it.');
       return;
     }
 
+    submitting.current = true;
     setIsTriggeringAi(true);
     try {
-      const results = await Promise.allSettled(
-        targets.map((entry) =>
-          validationService.triggerAiValidation(projectId, entry.conversionJob!.id),
-        ),
+      const results = await settleValidationRequests(
+        targets,
+        (entry) => validationService.triggerAiValidation(projectId, entry.conversionJob!.id),
+        () => workspace.current !== projectId,
       );
+      if (workspace.current !== projectId) return;
 
       let firstError: unknown = null;
+      let firstTriggeredScreenId: string | undefined;
       const triggeredRuns: Record<string, ValidationRun> = {};
-      for (const res of results) {
+      results.forEach((res, i) => {
         if (res.status === 'fulfilled' && res.value) {
           triggeredRuns[res.value.conversionJobId] = res.value;
+          if (!firstTriggeredScreenId) {
+            firstTriggeredScreenId = targets[i]?.screenId;
+          }
         } else if (res.status === 'rejected' && !firstError) {
           firstError = res.reason;
         }
-      }
+      });
 
       if (Object.keys(triggeredRuns).length > 0) {
         setRunsByJobId((prev) => ({ ...prev, ...triggeredRuns }));
       }
       if (firstError) {
-        setAiError(formatTriggerError(firstError));
+        const accepted = Object.keys(triggeredRuns).length;
+        const reason = formatTriggerError(firstError);
+        setAiError(accepted ? [accepted, 'of', targets.length, 'queued.', reason].join(' ') : reason);
       }
     } finally {
+      submitting.current = false;
       setIsTriggeringAi(false);
     }
   };
@@ -302,16 +386,16 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
               </h2>
             </div>
             <p className="text-xs sm:text-sm text-[#42526E] mt-1.5 max-w-2xl">
-              Run AI validation on completed conversions and review the findings before export.
+              Validate completed conversions before export.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <Button
               type="button"
-              onClick={handleRunAiValidation}
-              disabled={isAiRunning}
-              className="bg-[#244A70] hover:bg-[#1B3856] text-white space-x-2 text-xs font-bold shadow-xs cursor-pointer border-0 py-2.5 px-4 disabled:opacity-60 disabled:cursor-not-allowed"
+              onClick={() => void handleRunAiValidation()}
+              disabled={isAiRunning || readinessPending || Boolean(readinessIssue) || (hydrating && !onRunAiValidation)}
+              className="bg-primary hover:bg-primary-hover text-white space-x-2 text-xs font-bold shadow-xs cursor-pointer border-0 py-2.5 px-4 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {isAiRunning && <LoaderCircle className="w-3.5 h-3.5 animate-spin" />}
               <span>{aiButtonLabel}</span>
@@ -319,7 +403,7 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
             <Button
               type="button"
               onClick={() => onProceedToReview(preferredReviewScreenId)}
-              className="bg-[#244A70] hover:bg-[#1B3856] text-white space-x-1.5 text-xs font-bold shadow-xs cursor-pointer py-2.5 px-4"
+              className="bg-primary hover:bg-primary-hover text-white space-x-1.5 text-xs font-bold shadow-xs cursor-pointer py-2.5 px-4"
             >
               <span>Proceed to Review Results</span>
               <ArrowRight className="w-4 h-4" />
@@ -353,7 +437,16 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
                 {isAiRunning ? (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#244A70] border border-blue-200">
                     <LoaderCircle className="w-3 h-3 animate-spin" />
-                    Analyzing with AI…
+                    {quotaWaiting > 0
+                      ? `${summaryStats.completedCount}/${completedEntries.length} validated · ${quotaWaiting} waiting for AI quota`
+                      : isAiProcessing ? 'Analyzing with AI…' : 'Queued for AI validation'}
+                  </span>
+                ) : summaryStats.completedCount > 0 &&
+                  summaryStats.completedCount < completedEntries.length ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                    <AlertCircle className="w-3 h-3" />
+                    {summaryStats.completedCount}/{completedEntries.length} validated
+                    {summaryStats.failedCount > 0 && ` · ${summaryStats.failedCount} failed`}
                   </span>
                 ) : summaryStats.completedCount > 0 ? (
                   <span
@@ -368,6 +461,11 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
                       ? `Validation Issues Found · ${summaryStats.totalFindings}`
                       : 'Validation Completed · No findings'}
                   </span>
+                ) : summaryStats.fallbackCount > 0 || summaryStats.staleCount > 0 || summaryStats.partialContextCount > 0 ? (
+                  <span className="text-xs font-semibold text-amber-800">
+                    {summaryStats.fallbackCount > 0 ? 'Rule-based validation only' :
+                      summaryStats.staleCount > 0 ? 'Validation result outdated' : 'Partial AI context'}
+                  </span>
                 ) : summaryStats.failedCount > 0 ? (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
                     <AlertCircle className="w-3 h-3" />
@@ -380,7 +478,7 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
                 )}
               </div>
               <p className="text-xs text-[#8491A3] mt-1 max-w-2xl">
-                Validates semantic equivalence between COBOL data divisions (COMP-3 BigDecimal parity) and generated Spring Batch state machines right here in Stage 4, before you review findings in Stage 5.
+                Checks COMP-3/BigDecimal parity and generated Spring Batch state transitions.
               </p>
             </div>
           </div>
@@ -392,7 +490,7 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
                 value={selectedScope}
                 disabled={isAiRunning}
                 onChange={(e) => setSelectedScope(e.target.value)}
-                className="h-9 px-3 text-xs bg-[#F8FAFC] border border-[#DCE3EC] rounded-lg text-[#17263A] outline-none focus:border-[#244A70]"
+                className="h-9 px-3 text-xs bg-[#F8FAFC] border border-[#DCE3EC] rounded-lg text-[#17263A] outline-none focus:border-focus"
               >
                 <option value="ALL">All Completed Programs ({completedEntries.length})</option>
                 {completedEntries.map((entry) => (
@@ -405,23 +503,36 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
 
             <Button
               type="button"
-              onClick={handleRunAiValidation}
-              disabled={isAiRunning}
-              className="bg-[#244A70] hover:bg-[#1B3856] text-white space-x-2 text-xs font-bold shadow-xs cursor-pointer border-0 py-2.5 px-4 disabled:opacity-60 disabled:cursor-not-allowed"
+              onClick={() => void handleRunAiValidation()}
+              disabled={isAiRunning || readinessPending || Boolean(readinessIssue)}
+              className="bg-primary hover:bg-primary-hover text-white space-x-2 text-xs font-bold shadow-xs cursor-pointer border-0 py-2.5 px-4 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {isAiRunning && <LoaderCircle className="w-3.5 h-3.5 animate-spin" />}
               <span>{isAiRunning ? 'Analyzing with AI…' : aiButtonLabel}</span>
             </Button>
+            {!onRunAiValidation && summaryStats.failedCount > 0 && (
+              <Button type="button" variant="outline" onClick={() => void handleRunAiValidation(true)}
+                disabled={isAiRunning || hydrating || readinessPending || Boolean(readinessIssue)}>Retry failed</Button>
+            )}
           </div>
         </div>
 
-        {aiError && (
+        {(readinessIssue || aiError) && (
           <div
             role="alert"
             className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2 font-medium"
           >
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            <span>{aiError}</span>
+            <span>{readinessIssue || aiError}</span>
+            {readinessIssue && (
+              <button type="button" className="underline" onClick={() => {
+                setReadiness(null);
+                setAiError(null);
+                setReadinessAttempt((attempt) => attempt + 1);
+              }}>
+                Check again
+              </button>
+            )}
           </div>
         )}
 
@@ -435,7 +546,7 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onProceedToReview(preferredReviewScreenId)}
-                  className="font-semibold text-[#244A70] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="font-semibold text-link hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   <span>Inspect Findings in Review Results</span>
                   <ArrowRight className="w-3 h-3" />
@@ -478,15 +589,23 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
                         <td className="py-2.5 px-3">
                           {!run ? (
                             <span className="text-[11px] text-slate-500">Not started</span>
+                          ) : run.stale ? (
+                            <span className="text-xs text-amber-800">Outdated result</span>
                           ) : isActive ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#244A70] border border-blue-200">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-link border border-blue-200">
                               {run.status === ValidationRunStatus.QUEUED ? (
                                 <Clock3 className="w-3 h-3" />
                               ) : (
                                 <LoaderCircle className="w-3 h-3 animate-spin" />
                               )}
-                              {run.status === ValidationRunStatus.QUEUED ? 'Queued' : 'Processing'}
+                              {run.waitReason === 'AI_QUOTA' ? 'Waiting for quota' :
+                                run.status === ValidationRunStatus.QUEUED ? 'Queued' : 'Processing'}
                             </span>
+                          ) : run.status === ValidationRunStatus.COMPLETED && run.executionOutcome &&
+                            run.executionOutcome !== 'AI_COMPLETED' ? (
+                            <span className="text-xs text-amber-800">Rules only</span>
+                          ) : run.status === ValidationRunStatus.COMPLETED && run.truncatedFileCount ? (
+                            <span className="text-xs text-amber-800">Partial context</span>
                           ) : run.status === ValidationRunStatus.COMPLETED ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                               <CheckCircle2 className="w-3 h-3" />
@@ -503,7 +622,7 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
                           )}
                         </td>
                         <td className="py-2.5 px-3">
-                          {run?.status === ValidationRunStatus.COMPLETED ? (
+                          {run?.status === ValidationRunStatus.COMPLETED && !run.stale ? (
                             <span
                               className={`font-semibold text-[11px] ${
                                 (run.findingCount ?? 0) > 0 ? 'text-amber-700' : 'text-emerald-700'
@@ -519,7 +638,7 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onProceedToReview(entry.screenId)}
-                            className="text-[11px] font-semibold text-[#244A70] hover:underline cursor-pointer"
+                            className="text-[11px] font-semibold text-link hover:underline cursor-pointer"
                           >
                             Open Review →
                           </button>

@@ -329,7 +329,7 @@ export const CustomerContractsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setPhoneModalOpen(true)}
-                              className="shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
+                              className="shrink-0 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-hover"
                             >
                               Verify Now
                             </button>
@@ -355,7 +355,7 @@ export const CustomerContractsPage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => setPhoneModalOpen(true)}
-                                  className="ml-1 font-semibold text-blue-600 underline hover:text-blue-800"
+                                  className="ml-1 font-semibold text-link underline hover:text-link-hover"
                                 >
                                   (verified)
                                 </button>
@@ -382,7 +382,7 @@ export const CustomerContractsPage: React.FC = () => {
                           <Download className="h-4 w-4" /> {downloadLoading ? 'Preparing PDF…' : 'Download review copy PDF'}
                         </button>
                         {selected.demoSigningAvailable && (
-                          <button type="button" onClick={() => void startDemoSigning()} disabled={demoSigningLoading} className="mt-3 rounded-lg bg-[#244A70] hover:bg-[#1B3856] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 shadow-xs">
+                          <button type="button" onClick={() => void startDemoSigning()} disabled={demoSigningLoading} className="mt-3 rounded-lg bg-primary hover:bg-primary-hover px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 shadow-xs">
                             {demoSigningLoading ? 'Starting demo…' : 'Start demo signing'}
                           </button>
                         )}
@@ -391,7 +391,7 @@ export const CustomerContractsPage: React.FC = () => {
                             type="button"
                             onClick={() => void startRealSigning()}
                             disabled={realSigningLoading}
-                            className="ml-2 mt-3 inline-flex items-center gap-2 rounded-lg bg-[#244A70] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#1B3856] active:bg-[#13283E] disabled:opacity-50"
+                            className="ml-2 mt-3 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-hover active:bg-primary-active disabled:opacity-50"
                           >
                             <ShieldCheck className="h-4 w-4" />
                             {realSigningLoading ? 'Initializing signing flow...' : 'Sign Contract Online'}
