@@ -23,7 +23,11 @@ interface RequestOptions {
   onUploadProgress?: (progressEvent: AxiosProgressEvent) => void;
   /** Set 'blob' when the response body is binary (e.g. a downloaded zip), not JSON. */
   responseType?: 'json' | 'blob';
+  timeout?: number;
+  signal?: AbortSignal;
 }
+
+export const UPLOAD_TIMEOUT_MS = Number(import.meta.env.VITE_UPLOAD_TIMEOUT_MS ?? 180000);
 
 const REFRESH_ENDPOINT = '/auth/refresh';
 
@@ -33,6 +37,7 @@ const REFRESH_ENDPOINT = '/auth/refresh';
 interface AuthedRequestConfig extends InternalAxiosRequestConfig {
   _skipAuth?: boolean;
   _retry?: boolean;
+  _postRefreshRetry?: boolean;
   _authEpoch?: string;
   _accessToken?: string | null;
 }
@@ -69,9 +74,10 @@ export class ApiClient {
       async (error: AxiosError) => {
         const cfg = error.config as AuthedRequestConfig | undefined;
         const isRefreshEndpoint = cfg?.url === REFRESH_ENDPOINT;
+        const isPasswordRemediationEndpoint = ['/auth/change-password', '/auth/set-password'].includes(cfg?.url || '');
         const canRetry =
           error.response?.status === 401 && !cfg?._skipAuth && !cfg?._retry && !isRefreshEndpoint && !tokenStore.requiresPasswordChange() &&
-          !['/auth/change-password', '/auth/set-password'].includes(cfg?.url || '');
+          !isPasswordRemediationEndpoint;
 
         if (canRetry && cfg) {
           if (cfg._authEpoch !== tokenStore.epoch()) return Promise.reject(this.toApiError(error));
@@ -81,15 +87,38 @@ export class ApiClient {
             const current = tokenStore.getAccessToken();
             newToken = current && current !== cfg._accessToken ? current : (await this.refreshSession())?.accessToken || null;
           } catch (refreshError) {
-            if (!tokenStore.getRefreshToken() && !tokenStore.isLogoutPending() && cfg._authEpoch !== tokenStore.epoch()) this.authFailureHandler?.();
-            return Promise.reject(refreshError);
+            if (!tokenStore.getRefreshToken() && !tokenStore.isLogoutPending() && cfg._authEpoch === tokenStore.epoch()) this.authFailureHandler?.();
+            return Promise.reject(axios.isAxiosError(refreshError) ? this.toApiError(refreshError) : refreshError);
           }
           if (cfg._authEpoch !== tokenStore.epoch()) return Promise.reject(this.toApiError(error));
           if (newToken && !tokenStore.requiresPasswordChange()) {
+            cfg._accessToken = newToken;
             cfg.headers.Authorization = `Bearer ${newToken}`;
             return this.axios(cfg);
           }
           if (!tokenStore.isLogoutPending() && !tokenStore.requiresPasswordChange()) this.authFailureHandler?.();
+        } else if (
+          error.response?.status === 401 &&
+          cfg?._retry &&
+          !cfg?._skipAuth &&
+          !isRefreshEndpoint &&
+          !tokenStore.requiresPasswordChange() &&
+          !isPasswordRemediationEndpoint &&
+          cfg._authEpoch === tokenStore.epoch()
+        ) {
+          const latest = tokenStore.getAccessToken();
+          if (!cfg._postRefreshRetry && latest && latest !== cfg._accessToken) {
+            cfg._postRefreshRetry = true;
+            cfg._accessToken = latest;
+            cfg.headers.Authorization = `Bearer ${latest}`;
+            return this.axios(cfg);
+          }
+          if (!tokenStore.isLogoutPending()) {
+            if (typeof (tokenStore as { clear?: () => void }).clear === 'function') {
+              tokenStore.clear();
+            }
+            this.authFailureHandler?.();
+          }
         }
 
         return Promise.reject(this.toApiError(error));
@@ -116,7 +145,12 @@ export class ApiClient {
     form: FormData,
     options: Omit<RequestOptions, 'method' | 'body'> = {},
   ): Promise<T> {
-    return this.request<T>(endpoint, { ...options, method: 'POST', body: form });
+    return this.request<T>(endpoint, {
+      ...options,
+      timeout: options.timeout ?? UPLOAD_TIMEOUT_MS,
+      method: 'POST',
+      body: form,
+    });
   }
 
   async put<T>(endpoint: string, body?: unknown, options: Omit<RequestOptions, 'method' | 'body'> = {}): Promise<T> {
@@ -139,6 +173,8 @@ export class ApiClient {
       headers: options.headers,
       onUploadProgress: options.onUploadProgress,
       responseType: options.responseType,
+      ...(options.timeout !== undefined ? { timeout: options.timeout } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
       _skipAuth: options.auth === false,
     };
 

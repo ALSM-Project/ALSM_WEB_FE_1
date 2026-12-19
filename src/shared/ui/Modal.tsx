@@ -57,24 +57,24 @@ export const Modal: React.FC<ModalProps> = ({
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidths[effectiveMaxWidth] || 'max-w-xl'} bg-white border border-[#DCE3EC] rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[90vh] my-auto ${className}`}
+        className={`w-full ${maxWidths[effectiveMaxWidth] || 'max-w-xl'} max-w-[calc(100vw-1.5rem)] bg-white border border-[#DCE3EC] rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[90dvh] my-auto ${className}`}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
       >
         {title && (
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#DCE3EC] shrink-0 bg-[#F8FAFC]">
-            <h3 className="text-sm sm:text-base font-bold text-[#17263A] tracking-tight">{title}</h3>
+          <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-[#DCE3EC] shrink-0 bg-[#F8FAFC]">
+            <h3 className="text-sm sm:text-base font-bold text-[#17263A] tracking-tight min-w-0">{title}</h3>
             <button
               onClick={onClose}
-              className="text-[#8491A3] hover:text-[#17263A] p-1.5 rounded-md hover:bg-[#EEF1F6] transition-colors cursor-pointer"
+              className="text-[#8491A3] hover:text-[#17263A] p-1.5 rounded-md hover:bg-[#EEF1F6] transition-colors cursor-pointer shrink-0"
               aria-label="Close modal"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         )}
-        <div className="p-5 sm:p-6 overflow-y-auto">{children}</div>
+        <div className="p-4 sm:p-6 overflow-y-auto">{children}</div>
       </div>
     </div>,
     document.body

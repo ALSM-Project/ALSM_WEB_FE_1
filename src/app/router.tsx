@@ -1,74 +1,103 @@
+import React, { lazy } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 
 import AppLayout from '@/shared/layouts/AppLayout';
 import PublicLayout from '@/shared/layouts/PublicLayout';
 import AccountSettingsLayout from '@/shared/layouts/AccountSettingsLayout';
 import { GuestRoute, ProtectedRoute, RoleGuard, PasswordCallbackPage, AuthCallbackPage } from './guards';
+import {
+  AccessDeniedPage,
+  NotFoundPage,
+  ServerErrorPage,
+  ServiceUnavailablePage,
+  SessionExpiredPage,
+} from '@/shared/pages';
+import { ErrorBoundaryFallback } from '@/shared/ui/error';
 
-// Feature Modules
-import { LandingPage, RegisterPage, LoginPage, PasswordRecoveryPage, FaqPage, ContactPage, ResetPasswordPage, VerifyEmailPage, ProspectInvitationPage } from '@/features/auth';
-import { DocsPage, WorkspaceDocsPage } from '@/features/docs';
+function lazyNamed<K extends string, T extends Record<K, React.ComponentType<any>>>(
+  loader: () => Promise<T>,
+  exportName: K,
+) {
+  return lazy(() => loader().then((mod) => ({ default: mod[exportName] })));
+}
 
-import {
-  ProfileInfoPage,
-  CompanyLegalProfilePage,
-  CustomerContractsPage,
-  PreferencesPage,
-  ChangePasswordPage,
-  TwoFactorAuthenticationPage,
-  ActiveSessionsPage,
-} from '@/features/account';
-import {
-  ModernizationDashboardPage,
-  ProjectsListPage,
-  ProjectOverviewPage,
-  CreateProjectPage,
-  DeleteProjectPage,
-} from '@/features/projects';
-import { UploadSourcePage, ScreensListPage } from '@/features/screens';
-import {
-  ConvertScreenPage,
-  BulkConvertPage,
-  ResultInspectionPage,
-  VersionHistoryPage,
-  PreviewStudioPage,
-  FieldMappingPage,
-  MethodMappingPage,
-  ExportCodePage,
-  ReviewFindingsPage,
-  InitialQualityReviewPage,
-} from '@/features/conversion';
-import { WorkspaceContactPage } from '@/features/contact';
-import { DiagnosticsPage } from '@/features/diagnostics';
-import { Web1WorkspacePreview } from '@/features/preview/Web1WorkspacePreview';
+// Feature Modules (lazy-loaded per route)
+const NotificationsPage = lazyNamed(() => import('@/features/notifications/pages/NotificationsPage'), 'NotificationsPage');
+const LandingPage = lazyNamed(() => import('@/features/auth'), 'LandingPage');
+const RegisterPage = lazyNamed(() => import('@/features/auth'), 'RegisterPage');
+const LoginPage = lazyNamed(() => import('@/features/auth'), 'LoginPage');
+const PasswordRecoveryPage = lazyNamed(() => import('@/features/auth'), 'PasswordRecoveryPage');
+const FaqPage = lazyNamed(() => import('@/features/auth'), 'FaqPage');
+const ContactPage = lazyNamed(() => import('@/features/auth'), 'ContactPage');
+const ResetPasswordPage = lazyNamed(() => import('@/features/auth'), 'ResetPasswordPage');
+const VerifyEmailPage = lazyNamed(() => import('@/features/auth'), 'VerifyEmailPage');
+const ProspectInvitationPage = lazyNamed(() => import('@/features/auth'), 'ProspectInvitationPage');
+const DocsPage = lazyNamed(() => import('@/features/docs'), 'DocsPage');
+const WorkspaceDocsPage = lazyNamed(() => import('@/features/docs'), 'WorkspaceDocsPage');
 
-import {
-  RequestEnterprisePage,
-  TrialActivationPage,
-  UsageStatsPage,
-  ContractDetailPage,
-  ContractPreviewPage,
-  InvoicesPage,
-  InvoicePaymentCheckoutPage,
-} from '@/features/billing';
-import {
-  OrganizationProfilePage,
-  OrganizationMembersPage,
-  OrganizationTeamsPage,
-  OrganizationProjectsPage,
-  OrganizationRolesPage,
-  OrganizationAnalyticsPage,
-  OrganizationAuditLogsPage,
-} from '@/features/organization';
+const ProfileInfoPage = lazyNamed(() => import('@/features/account'), 'ProfileInfoPage');
+const CompanyLegalProfilePage = lazyNamed(() => import('@/features/account'), 'CompanyLegalProfilePage');
+const CustomerContractsPage = lazyNamed(() => import('@/features/account'), 'CustomerContractsPage');
+const PreferencesPage = lazyNamed(() => import('@/features/account'), 'PreferencesPage');
+const ChangePasswordPage = lazyNamed(() => import('@/features/account'), 'ChangePasswordPage');
+const TwoFactorAuthenticationPage = lazyNamed(() => import('@/features/account'), 'TwoFactorAuthenticationPage');
+const ActiveSessionsPage = lazyNamed(() => import('@/features/account'), 'ActiveSessionsPage');
+
+const ModernizationDashboardPage = lazyNamed(() => import('@/features/projects'), 'ModernizationDashboardPage');
+const ProjectsListPage = lazyNamed(() => import('@/features/projects'), 'ProjectsListPage');
+const ProjectOverviewPage = lazyNamed(() => import('@/features/projects'), 'ProjectOverviewPage');
+const CreateProjectPage = lazyNamed(() => import('@/features/projects'), 'CreateProjectPage');
+const DeleteProjectPage = lazyNamed(() => import('@/features/projects'), 'DeleteProjectPage');
+
+const UploadSourcePage = lazyNamed(() => import('@/features/screens'), 'UploadSourcePage');
+const ScreensListPage = lazyNamed(() => import('@/features/screens'), 'ScreensListPage');
+const DataMigrationPage = lazyNamed(() => import('@/features/data-migration/pages/DataMigrationPage'), 'DataMigrationPage');
+
+const ConvertScreenPage = lazyNamed(() => import('@/features/conversion'), 'ConvertScreenPage');
+const BulkConvertPage = lazyNamed(() => import('@/features/conversion'), 'BulkConvertPage');
+const ResultInspectionPage = lazyNamed(() => import('@/features/conversion'), 'ResultInspectionPage');
+const VersionHistoryPage = lazyNamed(() => import('@/features/conversion'), 'VersionHistoryPage');
+const PreviewStudioPage = lazyNamed(() => import('@/features/conversion'), 'PreviewStudioPage');
+const FieldMappingPage = lazyNamed(() => import('@/features/conversion'), 'FieldMappingPage');
+const MethodMappingPage = lazyNamed(() => import('@/features/conversion'), 'MethodMappingPage');
+const ExportCodePage = lazyNamed(() => import('@/features/conversion'), 'ExportCodePage');
+const ReviewFindingsPage = lazyNamed(() => import('@/features/conversion'), 'ReviewFindingsPage');
+const InitialQualityReviewPage = lazyNamed(() => import('@/features/conversion'), 'InitialQualityReviewPage');
+
+const MeetingSchedulerPage = lazyNamed(() => import('@/features/meetings/pages/MeetingSchedulerPage'), 'MeetingSchedulerPage');
+const FeedbackPage = lazyNamed(() => import('@/features/feedback/pages/FeedbackPage'), 'FeedbackPage');
+const DiagnosticsPage = lazyNamed(() => import('@/features/diagnostics'), 'DiagnosticsPage');
+const Web1WorkspacePreview = lazyNamed(() => import('@/features/preview/Web1WorkspacePreview'), 'Web1WorkspacePreview');
+
+const RequestEnterprisePage = lazyNamed(() => import('@/features/billing'), 'RequestEnterprisePage');
+const TrialActivationPage = lazyNamed(() => import('@/features/billing'), 'TrialActivationPage');
+const UsageStatsPage = lazyNamed(() => import('@/features/billing'), 'UsageStatsPage');
+const ContractDetailPage = lazyNamed(() => import('@/features/billing'), 'ContractDetailPage');
+const ContractPreviewPage = lazyNamed(() => import('@/features/billing'), 'ContractPreviewPage');
+const InvoicesPage = lazyNamed(() => import('@/features/billing'), 'InvoicesPage');
+const InvoicePaymentCheckoutPage = lazyNamed(() => import('@/features/billing'), 'InvoicePaymentCheckoutPage');
+
+const OrganizationProfilePage = lazyNamed(() => import('@/features/organization'), 'OrganizationProfilePage');
+const OrganizationMembersPage = lazyNamed(() => import('@/features/organization'), 'OrganizationMembersPage');
+const OrganizationTeamsPage = lazyNamed(() => import('@/features/organization'), 'OrganizationTeamsPage');
+const OrganizationProjectsPage = lazyNamed(() => import('@/features/organization'), 'OrganizationProjectsPage');
+const OrganizationRolesPage = lazyNamed(() => import('@/features/organization'), 'OrganizationRolesPage');
+const OrganizationAnalyticsPage = lazyNamed(() => import('@/features/organization'), 'OrganizationAnalyticsPage');
+const OrganizationAuditLogsPage = lazyNamed(() => import('@/features/organization'), 'OrganizationAuditLogsPage');
 
 
 export const router = createBrowserRouter([
-  { path: '/auth/callback', element: <AuthCallbackPage /> },
-  { path: '/auth/password-callback', element: <PasswordCallbackPage /> },
-  { path: '/prospect-invitation', element: <ProspectInvitationPage /> },
+  { path: '/auth/callback', element: <AuthCallbackPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
+  { path: '/auth/password-callback', element: <PasswordCallbackPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
+  { path: '/prospect-invitation', element: <ProspectInvitationPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
+  { path: '/session-expired', element: <SessionExpiredPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
+  { path: '/500', element: <ServerErrorPage fullPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
+  { path: '/503', element: <ServiceUnavailablePage fullPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
+  { path: '/forbidden', element: <AccessDeniedPage fullPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
   // Public Routes (Header & Layout for all visitors)
   {
     element: <PublicLayout />,
+    errorElement: <ErrorBoundaryFallback fullPage />,
     children: [
       { path: '/', element: <LandingPage /> },
       { path: '/faq', element: <FaqPage /> },
@@ -102,11 +131,14 @@ export const router = createBrowserRouter([
         children: [
           // PoC Workspace Main Entry Points
           { path: '/dashboard', element: <ModernizationDashboardPage /> },
+          { path: '/notifications', element: <NotificationsPage /> },
           { path: '/contracts', element: <CustomerContractsPage /> },
           { path: '/workspace-preview', element: <Web1WorkspacePreview /> },
           { path: '/workspace/docs', element: <WorkspaceDocsPage /> },
 
-          { path: '/workspace/contact', element: <WorkspaceContactPage /> },
+          { path: '/workspace/contact', element: <MeetingSchedulerPage /> },
+          { path: '/meetings', element: <MeetingSchedulerPage /> },
+          { path: '/collaboration/feedback', element: <FeedbackPage /> },
           { path: '/projects', element: <ProjectsListPage /> },
           { path: '/projects/:projectId', element: <ProjectOverviewPage /> },
 
@@ -176,6 +208,7 @@ export const router = createBrowserRouter([
           { path: '/projects/:projectId/screens/:screenId/mapping', element: <FieldMappingPage /> },
           { path: '/projects/:projectId/screens/:screenId/method-mapping', element: <MethodMappingPage /> },
           { path: '/projects/:projectId/screens/:screenId/review', element: <ReviewFindingsPage /> },
+          { path: '/projects/:projectId/data-migration', element: <DataMigrationPage /> },
           { path: '/projects/:projectId/export', element: <ExportCodePage /> },
           { path: '/projects/:projectId/diagnostics', element: <DiagnosticsPage /> },
           { path: '/projects/:projectId/delete', element: <DeleteProjectPage /> },
@@ -188,11 +221,12 @@ export const router = createBrowserRouter([
           { path: '/billing/invoices/:invoiceId', element: <InvoicesPage /> },
           { path: '/billing/invoices/:invoiceId/pay', element: <InvoicePaymentCheckoutPage /> },
           { path: '/billing/contracts/:contractId/pay', element: <ContractDetailPage /> },
+          { path: '*', element: <NotFoundPage /> },
         ],
       },
     ],
   },
 
   // Fallback Catch-all
-  { path: '*', element: <Navigate to="/" replace /> },
+  { path: '*', element: <NotFoundPage fullPage />, errorElement: <ErrorBoundaryFallback fullPage /> },
 ]);

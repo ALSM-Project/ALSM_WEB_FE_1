@@ -104,7 +104,7 @@ export const ProspectInvitationPage: React.FC = () => {
 
         {!loading && invitation && !isLoading && !isAuthenticated && (
           <>
-            <form className="space-y-3" onSubmit={register}>
+            <form noValidate className="space-y-3" onSubmit={register}>
               <Input label="FULL NAME" value={fullName} onChange={(event) => setFullName(event.target.value)} icon={<User className="h-4 w-4 text-slate-400" />} required />
               <Input label="INVITED EMAIL (FOR VERIFICATION)" type="email" value={emailForVerification} readOnly icon={<Mail className="h-4 w-4 text-slate-400" />} required />
               <PasswordInput label="PASSWORD" value={password} onChange={(event) => setPassword(event.target.value)} icon={<Lock className="h-4 w-4 text-slate-400" />} />
@@ -112,7 +112,7 @@ export const ProspectInvitationPage: React.FC = () => {
               <Button type="submit" className="w-full" isLoading={submitting}>Create ALSM account</Button>
             </form>
             <div className="border-t border-slate-200 pt-3 text-center text-sm text-slate-600">
-              Already have an account? <button type="button" onClick={goToSignIn} className="font-semibold text-blue-700 hover:underline">Sign in and accept invitation</button>
+              Already have an account? <button type="button" onClick={goToSignIn} className="font-semibold text-link hover:underline">Sign in and accept invitation</button>
             </div>
           </>
         )}

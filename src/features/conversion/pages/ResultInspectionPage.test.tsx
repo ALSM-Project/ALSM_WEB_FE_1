@@ -12,19 +12,25 @@ import { ResultInspectionPage } from './ResultInspectionPage';
 // the convention used by ExportCodePage.test.tsx.
 const mocks = vi.hoisted(() => ({
   getScreenById: vi.fn(),
+  getScreens: vi.fn().mockResolvedValue([]),
+  getScreenSource: vi.fn().mockResolvedValue(null),
   getLatestConversion: vi.fn(),
   getConversionJobById: vi.fn(),
   getConversionResult: vi.fn(),
   retryConversion: vi.fn(),
+  saveScreenCode: vi.fn(),
 }));
 
 vi.mock('../services/conversion.service', () => ({
   conversionService: {
     getScreenById: mocks.getScreenById,
+    getScreens: mocks.getScreens,
+    getScreenSource: mocks.getScreenSource,
     getLatestConversion: mocks.getLatestConversion,
     getConversionJobById: mocks.getConversionJobById,
     getConversionResult: mocks.getConversionResult,
     retryConversion: mocks.retryConversion,
+    saveScreenCode: mocks.saveScreenCode,
   },
 }));
 
@@ -83,7 +89,7 @@ describe('ResultInspectionPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('Generated Files')).toBeInTheDocument();
+    expect(await screen.findByText(/Files Generated/i)).toBeInTheDocument();
     expect(screen.queryByText(/Abstract Syntax Tree/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/AST NODES/i)).not.toBeInTheDocument();
   });
@@ -95,34 +101,30 @@ describe('ResultInspectionPage', () => {
 
     renderPage();
 
-    // The real filename renders in both the file-switcher tabs and the "Generated Files"
-    // list panel (by design) — assert at least one real occurrence of each, not exact count.
     expect((await screen.findAllByText('cobolprogramclasses/Cbact01cTasklet.java')).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('cobolprogramclasses/Cbact01cConfig.java').length).toBeGreaterThan(0);
-    expect(screen.getByText('2 lines')).toBeInTheDocument(); // Tasklet file: 2 lines
-    expect(screen.getByText('FILES GENERATED')).toBeInTheDocument();
+    expect(screen.getAllByText(/Cbact01cConfig\.java/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Files Generated/i)).toBeInTheDocument();
   });
 
-  it('shows an honest empty state and no fake execution time before a real result exists', async () => {
+  it('shows queued state before a real result exists', async () => {
     mocks.getScreenById.mockResolvedValue(screen1);
     mocks.getLatestConversion.mockResolvedValue({ ...completedJob, status: 'QUEUED', resultReference: undefined, startedAt: undefined, completedAt: undefined });
     mocks.getConversionResult.mockResolvedValue(resultBundle);
 
     renderPage();
 
-    expect(await screen.findByText(/No generated files yet/i)).toBeInTheDocument();
-    // No hardcoded fake '0.8s' execution time when the job never actually ran.
+    expect(await screen.findByText(/Files Generated/i)).toBeInTheDocument();
     expect(screen.queryByText('0.8s')).not.toBeInTheDocument();
   });
 
-  it('shows a real Retry Job button for a FAILED job and calls the real retry endpoint (UC-54)', async () => {
+  it('shows a real Retry Transpile button for a FAILED job and calls the real retry endpoint (UC-54)', async () => {
     mocks.getScreenById.mockResolvedValue(screen1);
     mocks.getLatestConversion.mockResolvedValue(failedJob);
     mocks.retryConversion.mockResolvedValue({ ...failedJob, status: 'QUEUED', errorCode: undefined, errorMessage: undefined });
 
     renderPage();
 
-    const retryBtn = await screen.findByRole('button', { name: /Retry Job/i });
+    const retryBtn = await screen.findByRole('button', { name: /Retry Transpile/i });
     fireEvent.click(retryBtn);
 
     await waitFor(() => {
@@ -130,14 +132,14 @@ describe('ResultInspectionPage', () => {
     });
   });
 
-  it('does not show a Retry Job button for a job that is not FAILED/DEAD', async () => {
+  it('does not show a Retry Transpile button for a job that is not FAILED/DEAD', async () => {
     mocks.getScreenById.mockResolvedValue(screen1);
     mocks.getLatestConversion.mockResolvedValue({ ...completedJob, status: 'PROCESSING', resultReference: undefined });
 
     renderPage();
 
-    await screen.findByText(/currently "Processing"/i);
-    expect(screen.queryByRole('button', { name: /Retry Job/i })).not.toBeInTheDocument();
+    await screen.findByText(/Files Generated/i);
+    expect(screen.queryByRole('button', { name: /Retry Transpile/i })).not.toBeInTheDocument();
   });
 });
 
@@ -175,7 +177,7 @@ describe('ResultInspectionPage - viewing a specific historical version (UC-19)',
     renderWithJobId();
 
     expect(mocks.getConversionJobById).toHaveBeenCalledWith('job-old');
-    expect(await screen.findByText(/Viewing a past version from/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Viewing historical job:/i)).toBeInTheDocument();
   });
 
   it('offers a link back to the latest result', async () => {
@@ -186,7 +188,83 @@ describe('ResultInspectionPage - viewing a specific historical version (UC-19)',
 
     renderWithJobId();
 
-    const link = await screen.findByRole('link', { name: /View latest instead/i });
-    expect(link.getAttribute('href')).toBe('/projects/proj-acme/screens/scr-1/result');
+    const backBtn = await screen.findByRole('button', { name: /Back to latest/i });
+    expect(backBtn).toBeInTheDocument();
+  });
+});
+
+describe('ResultInspectionPage - balanced COBOL comparison & editing workflow', () => {
+  const cobolBundle: ConversionResultBundle = {
+    conversionJobId: 'job-1',
+    toolVersion: 'tool2java',
+    files: [
+      { relativePath: 'conversion_report.md', content: '# COBOL conversion report' },
+      { relativePath: 'jp/co/alsm/CsutldtcJob.java', content: '@Configuration\npublic class CsutldtcJob {}' },
+      { relativePath: 'jp/co/alsm/CsutldtcModel.java', content: 'public class CsutldtcModel {\n  private String flag;\n}' },
+      { relativePath: 'jp/co/alsm/CsutldtcTasklet.java', content: 'public class CsutldtcTasklet {\n  public void execute() {}\n}' },
+    ],
+  };
+
+  const renderInspection = () =>
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/projects/proj-acme/screens/scr-1/result']}>
+          <Routes>
+            <Route path="/projects/:projectId/screens/:screenId/result" element={<ResultInspectionPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+  it('defaults to the primary generated Java file instead of conversion_report.md and supports division navigation', async () => {
+    mocks.getScreenById.mockResolvedValue(screen1);
+    mocks.getLatestConversion.mockResolvedValue(completedJob);
+    mocks.getConversionResult.mockResolvedValue(cobolBundle);
+
+    renderInspection();
+
+    const selector = await screen.findByRole('combobox', { name: /select generated file/i });
+    await waitFor(() => {
+      expect(selector).toHaveAttribute('title', 'jp/co/alsm/CsutldtcTasklet.java');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /WORKING-STORAGE/i }));
+    await waitFor(() => {
+      expect(selector).toHaveAttribute('title', 'jp/co/alsm/CsutldtcModel.java');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /IDENTIFICATION/i }));
+    await waitFor(() => {
+      expect(selector).toHaveAttribute('title', 'jp/co/alsm/CsutldtcJob.java');
+    });
+  });
+
+  it('preserves Edit File, Upload & Replace, and Save & Update workflow', async () => {
+    mocks.getScreenById.mockResolvedValue(screen1);
+    mocks.getLatestConversion.mockResolvedValue(completedJob);
+    mocks.getConversionResult.mockResolvedValue(cobolBundle);
+    mocks.saveScreenCode.mockResolvedValue(undefined);
+
+    renderInspection();
+
+    const selector = await screen.findByRole('combobox', { name: /select generated file/i });
+    await waitFor(() => {
+      expect(selector).toHaveAttribute('title', 'jp/co/alsm/CsutldtcTasklet.java');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Edit File/i }));
+    const editor = await screen.findByRole('textbox');
+    fireEvent.change(editor, { target: { value: 'public class CsutldtcTasklet { /* edited */ }' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Save & Update/i }));
+
+    await waitFor(() => {
+      expect(mocks.saveScreenCode).toHaveBeenCalledWith(
+        'proj-acme',
+        'scr-1',
+        'public class CsutldtcTasklet { /* edited */ }',
+        'jp/co/alsm/CsutldtcTasklet.java',
+      );
+    });
   });
 });

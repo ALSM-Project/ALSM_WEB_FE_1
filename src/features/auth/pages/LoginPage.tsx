@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { localDestination } from '@/app/handoffUrl';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 
 import {
@@ -9,11 +10,17 @@ import {
   AlertCircle,
   Loader2,
   ArrowRight,
+  ShieldCheck,
+  ArrowLeft,
 } from 'lucide-react';
 import { useAuth, isUserStaffOrAdmin, getTargetHandoffUrl } from '@/app/providers';
+import { isMfaChallenge, type User } from '../types/auth';
 
 import { ROUTES } from '@/shared/constants/routes';
+import { env } from '@/shared/constants/env';
 import { ApiError } from '@/services/api/apiError';
+import { InlineFieldError } from '@/shared/ui/FormFeedback';
+import { normalizeApiError } from '@/shared/utils/normalizeApiError';
 import logo from '@/assets/logo.png';
 import alsm3dBg from '@/assets/alsm-3d-bg.jpg';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
@@ -23,7 +30,7 @@ const REMEMBER_PASSWORD_KEY = 'alsm_remembered_password';
 const REMEMBER_ME_FLAG_KEY = 'alsm_remember_me_flag';
 
 export const LoginPage: React.FC = () => {
-  const { login, loginWithGoogle } = useAuth();
+  const { login, verifyMfaLogin, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -35,13 +42,13 @@ export const LoginPage: React.FC = () => {
       return '';
     }
   });
-  const [password, setPassword] = useState(() => {
-    try {
-      return localStorage.getItem(REMEMBER_PASSWORD_KEY) || '';
-    } catch {
-      return '';
-    }
-  });
+  const [password, setPassword] = useState('');
+
+  useEffect(() => {
+    try { window.localStorage.removeItem(REMEMBER_PASSWORD_KEY); } catch { /* Storage unavailable. */ }
+    try { window.sessionStorage.removeItem(REMEMBER_PASSWORD_KEY); } catch { /* Storage unavailable. */ }
+  }, []);
+
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(() => {
     try {
@@ -60,6 +67,26 @@ export const LoginPage: React.FC = () => {
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [mfaError, setMfaError] = useState('');
+  const [touched, setTouched] = useState<{ email?: boolean; password?: boolean }>({});
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
+
+  const validateEmailField = (val: string): string => {
+    const trimmed = val.trim();
+    if (!trimmed) return 'Email is required.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return 'Enter a valid email address.';
+    return '';
+  };
+
+  const validatePasswordField = (val: string): string => {
+    if (!val) return 'Password is required.';
+    return '';
+  };
 
   useEffect(() => {
     try {
@@ -84,22 +111,9 @@ export const LoginPage: React.FC = () => {
   const [redirectLabel, setRedirectLabel] = useState('Redirecting to ALSM Partner Portal...');
 
   const getRedirectTarget = () => {
-    if (typeof window !== 'undefined' && window.location) {
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const searchReturnTo = params.get('returnTo');
-        if (searchReturnTo) {
-          if (!searchReturnTo.startsWith('http') && !searchReturnTo.includes('300')) {
-            return searchReturnTo;
-          }
-          return ROUTES.DASHBOARD;
-        }
-      } catch {
-        // ignore
-      }
-    }
-    const returnTo = (location.state as { returnTo?: string })?.returnTo;
-    return returnTo || ROUTES.DASHBOARD;
+    const requested = new URLSearchParams(window.location.search).get('returnTo');
+    const stored = (location.state as { returnTo?: string })?.returnTo;
+    return localDestination(requested) ?? localDestination(stored) ?? ROUTES.DASHBOARD;
   };
 
   const handleEmailChange = (val: string) => {
@@ -117,52 +131,49 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handlePasswordChange = (val: string) => {
-    setPassword(val);
-    if (rememberMe) {
-      try {
-        if (val) {
-          localStorage.setItem(REMEMBER_PASSWORD_KEY, val);
-        } else {
-          localStorage.removeItem(REMEMBER_PASSWORD_KEY);
-        }
-      } catch {
-        // Ignore localStorage errors
-      }
-    }
-  };
-
   const handleRememberMeChange = (checked: boolean) => {
     setRememberMe(checked);
     try {
       localStorage.setItem(REMEMBER_ME_FLAG_KEY, String(checked));
       if (!checked) {
         localStorage.removeItem(REMEMBER_EMAIL_KEY);
-        localStorage.removeItem(REMEMBER_PASSWORD_KEY);
       } else {
         if (email.trim()) localStorage.setItem(REMEMBER_EMAIL_KEY, email.trim());
-        if (password) localStorage.setItem(REMEMBER_PASSWORD_KEY, password);
       }
     } catch {
       // Ignore localStorage exceptions in private browsing mode
     }
   };
 
-  const persistRememberMeCredentials = (savedEmail: string, savedPassword?: string) => {
+  const persistRememberedEmail = (savedEmail: string) => {
     try {
       localStorage.setItem(REMEMBER_ME_FLAG_KEY, String(rememberMe));
       if (rememberMe) {
         localStorage.setItem(REMEMBER_EMAIL_KEY, savedEmail.trim());
-        if (savedPassword) {
-          localStorage.setItem(REMEMBER_PASSWORD_KEY, savedPassword);
-        }
       } else {
         localStorage.removeItem(REMEMBER_EMAIL_KEY);
-        localStorage.removeItem(REMEMBER_PASSWORD_KEY);
       }
     } catch {
       // Ignore localStorage exceptions
     }
+  };
+
+  const completeLoginNavigation = (user: User | null, failureMessage: string) => {
+    if (!user) {
+      setError(failureMessage);
+      return;
+    }
+    const handoff = getTargetHandoffUrl(user);
+    if (handoff) {
+      setRedirectLabel(
+        isUserStaffOrAdmin(user)
+          ? 'Redirecting to Staff Portal...'
+          : 'Redirecting to ALSM Partner Portal...',
+      );
+      setIsRedirecting(true);
+      return;
+    }
+    navigate(getRedirectTarget(), { replace: true });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -170,40 +181,67 @@ export const LoginPage: React.FC = () => {
     setError('');
     setUnverifiedEmail('');
 
-    if (!email.trim()) return setError('Please enter your work email');
-    if (!password) return setError('Please enter your password');
+    const nextEmailErr = validateEmailField(email);
+    const nextPasswordErr = validatePasswordField(password);
+    setEmailError(nextEmailErr);
+    setPasswordError(nextPasswordErr);
+    setTouched({ email: true, password: true });
 
-    // Persist immediately before API call in case of fast redirects or unloads
-    persistRememberMeCredentials(email, password);
+    if (nextEmailErr) {
+      emailRef.current?.focus();
+      return;
+    }
+    if (nextPasswordErr) {
+      passwordRef.current?.focus();
+      return;
+    }
+
+    // Save the email preference before a successful login can navigate elsewhere.
+    persistRememberedEmail(email);
 
     setLoading(true);
     try {
-      const user = await login({ email: email.trim(), password });
-
-      if (user) {
-        const handoff = getTargetHandoffUrl(user);
-        if (handoff) {
-          setRedirectLabel(
-            handoff.includes('3002') || isUserStaffOrAdmin(user)
-              ? 'Redirecting to Staff Portal...'
-              : 'Redirecting to ALSM Partner Portal...'
-          );
-          setIsRedirecting(true);
-          return;
-        }
-
-        navigate(getRedirectTarget(), { replace: true });
-      } else if (!user) {
-        setError('Unable to retrieve account information. Please try again.');
+      const result = await login({ email: email.trim(), password });
+      if (isMfaChallenge(result)) {
+        setMfaToken(result.mfaToken);
+        setMfaCode('');
+        return;
       }
-    } catch (err: any) {
-      if (err instanceof ApiError && err.code === 'EMAIL_NOT_VERIFIED') {
+      completeLoginNavigation(result, 'Unable to retrieve account information. Please try again.');
+    } catch (err: unknown) {
+      const normalized = normalizeApiError(err);
+      if (normalized.code === 'EMAIL_NOT_VERIFIED') {
         setUnverifiedEmail(email.trim());
-      } else if (err?.code === 'EMAIL_NOT_VERIFIED' || err?.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
-        setUnverifiedEmail(email.trim());
+      } else if (
+        normalized.status === 401 ||
+        normalized.code === 'INVALID_CREDENTIALS' ||
+        normalized.code === 'UNAUTHORIZED'
+      ) {
+        setError('Invalid email or password. Please check your credentials and try again.');
       } else {
-        setError(toErrorMessage(err));
+        setError(normalized.message);
       }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMfaSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfaToken) return;
+    const trimmedCode = mfaCode.trim();
+    if (!trimmedCode) {
+      setError('Please enter your 6-digit authenticator code or a backup code');
+      return;
+    }
+
+    setError('');
+    setLoading(true);
+    try {
+      const user = await verifyMfaLogin(mfaToken, trimmedCode);
+      completeLoginNavigation(user, 'Unable to retrieve account information. Please try again.');
+    } catch (err) {
+      setError(toErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -213,27 +251,16 @@ export const LoginPage: React.FC = () => {
     setError('');
     setLoading(true);
     try {
-      const user = await loginWithGoogle(idToken);
-
-      if (user) {
-        if (user.email) {
-          persistRememberMeCredentials(user.email);
-        }
-        const handoff = getTargetHandoffUrl(user);
-        if (handoff) {
-          setRedirectLabel(
-            handoff.includes('3002') || isUserStaffOrAdmin(user)
-              ? 'Redirecting to Staff Portal...'
-              : 'Redirecting to ALSM Partner Portal...'
-          );
-          setIsRedirecting(true);
-          return;
-        }
-
-        navigate(getRedirectTarget(), { replace: true });
-      } else if (!user) {
-        setError('Google sign-in failed. Please try again.');
+      const result = await loginWithGoogle(idToken);
+      if (isMfaChallenge(result)) {
+        setMfaToken(result.mfaToken);
+        setMfaCode('');
+        return;
       }
+      if (result?.email) {
+        persistRememberedEmail(result.email);
+      }
+      completeLoginNavigation(result, 'Google sign-in failed. Please try again.');
     } catch (err) {
       setError(toErrorMessage(err));
     } finally {
@@ -271,7 +298,7 @@ export const LoginPage: React.FC = () => {
                 {/* Header Brand for Mobile Viewports */}
                 <Link
                   to={ROUTES.PUBLIC.LANDING}
-                  className="lg:hidden flex items-center space-x-2.5 pb-3 mb-4 border-b border-slate-100 hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
+                  className="lg:hidden flex items-center space-x-2.5 pb-3 mb-4 border-b border-slate-100 hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded"
                 >
                   <img src={logo} alt="ALSM Logo" className="h-7 w-auto object-contain" />
                   <div className="flex flex-col">
@@ -285,11 +312,13 @@ export const LoginPage: React.FC = () => {
                 </Link>
 
                 <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight leading-snug">
-                  Welcome Back
+                  {mfaToken ? 'Two-Factor Authentication' : 'Welcome Back'}
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed">
-                  Sign in to continue modernizing your legacy systems with ALSM.
-                </p>
+                {mfaToken && (
+                  <p className="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed">
+                    Enter the 6-digit code from your authenticator app or a backup code to continue.
+                  </p>
+                )}
               </div>
 
               {/* Unverified Email Warning Box */}
@@ -309,7 +338,7 @@ export const LoginPage: React.FC = () => {
                       onClick={() =>
                         navigate(`${ROUTES.PUBLIC.VERIFY_EMAIL}?email=${encodeURIComponent(unverifiedEmail)}`)
                       }
-                      className="mt-2 text-blue-600 hover:text-blue-700 font-semibold hover:underline inline-flex items-center gap-1.5 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
+                      className="mt-2 text-link hover:text-link-hover font-semibold hover:underline inline-flex items-center gap-1.5 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded"
                     >
                       <span>Verify Now</span>
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -322,15 +351,89 @@ export const LoginPage: React.FC = () => {
               {error && (
                 <div
                   role="alert"
-                  className="mb-4 bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-start gap-2.5"
+                  className="mb-4 bg-rose-50 border border-rose-200 text-rose-800 px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-start gap-2.5"
                 >
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span className="flex-1">{error}</span>
+                  <div className="flex-1 space-y-0.5">
+                    <p className="font-bold text-rose-950">Unable to sign in</p>
+                    <p className="leading-relaxed">{error}</p>
+                  </div>
                 </div>
               )}
 
-              {/* SECTION 2 — LOGIN FORM */}
-              <form onSubmit={handleSubmit} className="space-y-4">
+              {/* SECTION 2 — LOGIN FORM OR 2FA CHALLENGE */}
+              {mfaToken ? (
+                <form onSubmit={handleMfaSubmit} noValidate className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="login-mfa-code"
+                      className="block text-xs font-semibold text-slate-700 mb-1.5"
+                    >
+                      Verification Code
+                    </label>
+                    <div className="relative">
+                      <ShieldCheck
+                        className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="login-mfa-code"
+                        type="text"
+                        inputMode="text"
+                        autoComplete="one-time-code"
+                        autoFocus
+                        disabled={loading}
+                        value={mfaCode}
+                        onChange={(e) => {
+                          setMfaCode(e.target.value);
+                          if (mfaError) setMfaError('');
+                        }}
+                        aria-invalid={Boolean(mfaError)}
+                        aria-describedby={mfaError ? 'login-mfa-error' : undefined}
+                        placeholder="6-digit code or 10-character backup code"
+                        className={`w-full h-11 pl-10 pr-4 rounded-xl border bg-white text-sm text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-2 transition-colors disabled:opacity-60 shadow-xs ${
+                          mfaError
+                            ? 'border-rose-500 focus:border-rose-600 focus:ring-rose-500/20'
+                            : 'border-slate-200 hover:border-slate-300 focus:border-focus focus:ring-focus/20'
+                        }`}
+                      />
+                    </div>
+                    <InlineFieldError id="login-mfa-error" message={mfaError} />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full h-11 mt-2 bg-primary hover:bg-primary-hover active:bg-primary-active text-white font-semibold text-sm rounded-xl shadow-xs transition-colors flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {loading ? (
+                      <span className="flex items-center gap-2">
+                        <Loader2 className="w-4 h-4 animate-spin text-white" aria-hidden="true" />
+                        <span>Verifying...</span>
+                      </span>
+                    ) : (
+                      <span>Verify &amp; Sign In</span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => {
+                      setMfaToken(null);
+                      setMfaCode('');
+                      setError('');
+                    }}
+                    className="w-full h-10 text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center justify-center gap-1.5 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Back to Sign In</span>
+                  </button>
+                </form>
+              ) : (
+                <>
+                  {/* SECTION 2 — LOGIN FORM */}
+                  <form onSubmit={handleSubmit} noValidate className="space-y-4">
                 {/* Field 1: Work Email */}
                 <div>
                   <label
@@ -345,17 +448,34 @@ export const LoginPage: React.FC = () => {
                       aria-hidden="true"
                     />
                     <input
+                      ref={emailRef}
                       id="login-email"
                       type="email"
                       autoComplete="email"
-                      required
                       disabled={loading}
                       value={email}
-                      onChange={(e) => handleEmailChange(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        handleEmailChange(val);
+                        if (emailError || touched.email) {
+                          setEmailError(validateEmailField(val));
+                        }
+                      }}
+                      onBlur={() => {
+                        setTouched((t) => ({ ...t, email: true }));
+                        setEmailError(validateEmailField(email));
+                      }}
+                      aria-invalid={Boolean(emailError)}
+                      aria-describedby={emailError ? 'login-email-error' : undefined}
                       placeholder="Enter your work email"
-                      className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 placeholder:text-slate-500 hover:border-slate-300 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-colors disabled:opacity-60 shadow-xs"
+                      className={`w-full h-11 pl-10 pr-4 rounded-xl border bg-white text-sm text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-2 transition-colors disabled:opacity-60 shadow-xs ${
+                        emailError
+                          ? 'border-rose-500 focus:border-rose-600 focus:ring-rose-500/20'
+                          : 'border-slate-200 hover:border-slate-300 focus:border-focus focus:ring-focus/20'
+                      }`}
                     />
                   </div>
+                  <InlineFieldError id="login-email-error" message={emailError} />
                 </div>
 
                 {/* Field 2: Password */}
@@ -372,25 +492,42 @@ export const LoginPage: React.FC = () => {
                       aria-hidden="true"
                     />
                     <input
+                      ref={passwordRef}
                       id="login-password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="current-password"
-                      required
                       disabled={loading}
                       value={password}
-                      onChange={(e) => handlePasswordChange(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setPassword(val);
+                        if (passwordError || touched.password) {
+                          setPasswordError(validatePasswordField(val));
+                        }
+                      }}
+                      onBlur={() => {
+                        setTouched((t) => ({ ...t, password: true }));
+                        setPasswordError(validatePasswordField(password));
+                      }}
+                      aria-invalid={Boolean(passwordError)}
+                      aria-describedby={passwordError ? 'login-password-error' : undefined}
                       placeholder="Enter your password"
-                      className="w-full h-11 pl-10 pr-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 placeholder:text-slate-500 hover:border-slate-300 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-colors disabled:opacity-60 shadow-xs"
+                      className={`w-full h-11 pl-10 pr-10 rounded-xl border bg-white text-sm text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-2 transition-colors disabled:opacity-60 shadow-xs ${
+                        passwordError
+                          ? 'border-rose-500 focus:border-rose-600 focus:ring-rose-500/20'
+                          : 'border-slate-200 hover:border-slate-300 focus:border-focus focus:ring-focus/20'
+                      }`}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer transition-colors"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-focus cursor-pointer transition-colors"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
+                  <InlineFieldError id="login-password-error" message={passwordError} />
                 </div>
 
                 {/* SECTION 3 — REMEMBER ME AND FORGOT PASSWORD */}
@@ -401,7 +538,7 @@ export const LoginPage: React.FC = () => {
                       type="checkbox"
                       checked={rememberMe}
                       onChange={(e) => handleRememberMeChange(e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-600/20 cursor-pointer transition-colors"
+                      className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-focus/20 cursor-pointer transition-colors"
                     />
                     <label
                       htmlFor="remember"
@@ -413,7 +550,7 @@ export const LoginPage: React.FC = () => {
 
                   <Link
                     to={ROUTES.PUBLIC.FORGOT_PASSWORD}
-                    className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
+                    className="text-xs font-semibold text-link hover:text-link-hover hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded"
                   >
                     Forgot Password?
                   </Link>
@@ -423,7 +560,7 @@ export const LoginPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full h-11 mt-2 bg-[#244A70] hover:bg-[#1B3856] active:bg-[#13283E] text-white font-semibold text-sm rounded-xl shadow-xs transition-colors flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#244A70] disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="w-full h-11 mt-2 bg-primary hover:bg-primary-hover active:bg-primary-active text-white font-semibold text-sm rounded-xl shadow-xs transition-colors flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {loading ? (
                     <span className="flex items-center gap-2">
@@ -448,12 +585,14 @@ export const LoginPage: React.FC = () => {
               <div className="w-full flex justify-center">
                 <GoogleSignInButton onCredential={handleGoogleCredential} />
               </div>
+                </>
+              )}
             </div>
 
             {/* SECTION 6 — REGISTRATION FOOTER */}
             <p className="text-center text-xs text-slate-500 mt-5 pt-3 border-t border-slate-100">
               Don't have an account?{' '}
-              <Link to={ROUTES.PUBLIC.REGISTER} className="text-blue-600 font-semibold hover:underline">
+              <Link to={ROUTES.PUBLIC.REGISTER} className="text-link font-semibold hover:underline">
                 Create Account
               </Link>
             </p>
@@ -482,7 +621,7 @@ export const LoginPage: React.FC = () => {
               {/* Official ALSM Logo */}
               <Link
                 to={ROUTES.PUBLIC.LANDING}
-                className="inline-flex items-center gap-3 hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded p-1 -m-1"
+                className="inline-flex items-center gap-3 hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded p-1 -m-1"
               >
                 <img src={logo} alt="ALSM Logo" className="h-8 w-auto object-contain" />
                 <div className="flex flex-col">
@@ -501,14 +640,11 @@ export const LoginPage: React.FC = () => {
               </span>
             </div>
 
-            {/* Login Headline & Supporting Description */}
+            {/* Login headline */}
             <div className="mt-8 max-w-md">
               <h2 className="text-2xl sm:text-[28px] font-bold leading-tight tracking-tight text-white [text-wrap:balance]">
                 Welcome Back to ALSM
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 mt-2.5 leading-relaxed font-normal [text-wrap:pretty]">
-                Continue your enterprise modernization journey with intelligent legacy system transformation.
-              </p>
             </div>
           </div>
 
@@ -592,7 +728,7 @@ function toErrorMessage(err: unknown): string {
     }
     if (errorObj.message) {
       if (errorObj.message.includes('Network Error') || errorObj.message.includes('ERR_FAILED')) {
-        return 'Cannot connect to Backend server (http://localhost:3000). Please check backend service.';
+        return `Cannot connect to Backend server (${env.apiBaseUrl}). Please check backend service.`;
       }
       return errorObj.message;
     }

@@ -121,7 +121,7 @@ export const ChangePasswordPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start w-full">
         {/* Left Column (60%): Password change form */}
         <div className="lg:col-span-7 min-w-0">
-          <form onSubmit={handleSubmit} className="space-y-6 w-full">
+          <form noValidate onSubmit={handleSubmit} className="space-y-6 w-full">
             {/* 1. Current Password */}
             {hasPassword && (
               <div className="space-y-1.5">
@@ -194,7 +194,7 @@ export const ChangePasswordPage: React.FC = () => {
                   id="acknowledge"
                   checked={acknowledgeLogout}
                   onChange={(e) => setAcknowledgeLogout(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                  className="mt-0.5 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-focus cursor-pointer"
                 />
                 <label
                   htmlFor="acknowledge"
@@ -245,7 +245,7 @@ export const ChangePasswordPage: React.FC = () => {
               <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Password Requirements</h3>
             </div>
             <p className="text-xs text-slate-600 max-w-[55ch] [text-wrap:pretty]">
-              To keep your modernization projects secure, passwords must satisfy all enterprise complexity standards:
+              Your password must meet these requirements:
             </p>
             <ul className="space-y-2 pt-1 text-xs">
               <li className={`flex items-center space-x-2.5 ${rule8Chars ? 'text-emerald-700 font-semibold' : 'text-slate-600'}`}>

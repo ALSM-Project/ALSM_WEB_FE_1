@@ -7,12 +7,16 @@ import { billingService } from '../services/billing.service';
 vi.mock('../services/billing.service', () => ({
   billingService: {
     getContractDetail: vi.fn(),
+    requestCustomerSigningOtp: vi.fn(),
     signCustomerContract: vi.fn(),
     submitContractPayment: vi.fn(),
     confirmContractPayment: vi.fn(),
-    simulateContractPayment: vi.fn(),
     downloadContractPdf: vi.fn(),
   },
+}));
+
+vi.mock('@/services/api/apiClient', () => ({
+  apiClient: { get: vi.fn(() => new Promise(() => {})), post: vi.fn() },
 }));
 
 const mockUnsignedContract = {
@@ -127,6 +131,17 @@ describe('ContractDetailPage', () => {
     vi.clearAllMocks();
   });
 
+  it('does not invent bank details or a QR when the server has no approved receiving account', async () => {
+    vi.mocked(billingService.getContractDetail).mockResolvedValue({ ...mockSignedContract, qrPayment: null });
+    render(
+      <MemoryRouter initialEntries={['/contracts/ctr-001']}>
+        <Routes><Route path="/contracts/:contractId" element={<ContractDetailPage />} /></Routes>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('Awaiting administrator confirmation')).toBeInTheDocument();
+    expect(screen.queryByAltText('Bank Transfer QR Code')).not.toBeInTheDocument();
+  });
+
   it('renders contract number, title, status badges, and action buttons', async () => {
     (billingService.getContractDetail as any).mockResolvedValue(mockUnsignedContract);
 
@@ -235,5 +250,92 @@ describe('ContractDetailPage', () => {
       'ctr-001',
       'ALSM-CTR-2026-C477'
     );
+  });
+
+  describe('payment schedule contracts', () => {
+    const scheduleContract = (overrides: Record<string, unknown>) => ({
+      ...mockSignedContract,
+      billingTerms: { mode: 'INSTALLMENT' },
+      contractStatus: 'Signed',
+      status: 'Signed',
+      paymentStatus: 'Pending Payment',
+      activationStatus: 'NOT_ELIGIBLE',
+      invoice: { ...mockSignedContract.invoice, status: 'ISSUED' },
+      web3Activation: { web3PortalUrl: 'http://localhost:3003' },
+      ...overrides,
+    });
+    const show = () =>
+      render(
+        <MemoryRouter initialEntries={['/contracts/ctr-001']}>
+          <Routes><Route path="/contracts/:contractId" element={<ContractDetailPage />} /></Routes>
+        </MemoryRouter>,
+      );
+
+    it('starts the Web 3 redirect once the activation payment is confirmed while the customer waits', async () => {
+      vi.mocked(billingService.getContractDetail)
+        .mockResolvedValueOnce(scheduleContract({}))
+        .mockResolvedValue(scheduleContract({ status: 'ACTIVE', contractStatus: 'ACTIVE', activationStatus: 'COMPLETED' }));
+      show();
+      await screen.findAllByText(/ALSM-CTR-2026-C477/);
+      expect(screen.queryByText(/Redirecting automatically/)).not.toBeInTheDocument();
+      expect(await screen.findByText(/Redirecting automatically/, {}, { timeout: 6000 })).toBeInTheDocument();
+    }, 10000);
+
+    it('does not redirect when an already active contract is opened later', async () => {
+      vi.mocked(billingService.getContractDetail).mockResolvedValue(
+        scheduleContract({ status: 'ACTIVE', contractStatus: 'ACTIVE', activationStatus: 'COMPLETED' }),
+      );
+      show();
+      await screen.findAllByText(/ALSM-CTR-2026-C477/);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(screen.queryByText(/Redirecting automatically/)).not.toBeInTheDocument();
+    });
+  });
+
+  it('requests OTP after signing confirmation and submits OTP to complete customer signature', async () => {
+    vi.mocked(billingService.getContractDetail)
+      .mockResolvedValueOnce(mockUnsignedContract)
+      .mockResolvedValue(mockSignedContract);
+    vi.mocked(billingService.requestCustomerSigningOtp).mockResolvedValue({
+      sent: true,
+      channel: 'SMS',
+      maskedTarget: '+84******459',
+      retryAfterSeconds: 60,
+      expiresInSeconds: 300,
+    });
+    vi.mocked(billingService.signCustomerContract).mockResolvedValue(mockSignedContract);
+
+    render(
+      <MemoryRouter initialEntries={['/contracts/ctr-001']}>
+        <Routes><Route path="/contracts/:contractId" element={<ContractDetailPage />} /></Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Preview Contract$/i }))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: /Sign Contract Now/i }));
+
+    const confirmCheckbox = await screen.findByLabelText(/I confirm that I am an authorized representative/i);
+    fireEvent.click(confirmCheckbox);
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & Sign Digitally Now/i }));
+
+    await waitFor(() => {
+      expect(billingService.requestCustomerSigningOtp).toHaveBeenCalledWith('ctr-001');
+    });
+
+    const otpInput = await screen.findByLabelText(/Nhập mã OTP 6 chữ số/i);
+    expect(screen.getByText(/\+84\*\*\*\*\*\*459/)).toBeInTheDocument();
+
+    fireEvent.change(otpInput, { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận OTP & Ký hợp đồng/i }));
+
+    await waitFor(() => {
+      expect(billingService.signCustomerContract).toHaveBeenCalledWith(
+        'ctr-001',
+        expect.objectContaining({
+          signerName: 'Truong Minh Khoi',
+          otpCode: '123456',
+        }),
+      );
+    });
   });
 });

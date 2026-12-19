@@ -1,3 +1,5 @@
+import { designColors } from './design-colors.js';
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -8,6 +10,7 @@ export default {
   theme: {
     extend: {
       colors: {
+        ...designColors,
         // Design System Tokens (Mapped from CSS Variables with --alsm- prefix)
         bg: 'var(--alsm-bg)',
         surface: 'var(--alsm-surface)',
@@ -15,11 +18,6 @@ export default {
         'input-border': 'var(--alsm-input-border)',
         text: 'var(--alsm-text)',
         'text-muted': 'var(--alsm-text-muted)',
-        primary: {
-          DEFAULT: 'var(--alsm-primary)',
-          hover: 'var(--alsm-primary-hover)',
-          soft: 'var(--alsm-primary-soft)',
-        },
         panel: {
           bgTop: 'var(--alsm-panel-bg-top)',
           bgBottom: 'var(--alsm-panel-bg-bottom)',
@@ -32,6 +30,7 @@ export default {
         danger: 'var(--alsm-danger)',
         success: 'var(--alsm-success)',
         brand: {
+          ...designColors.brand,
           50: '#F0F4F8',
           100: '#DCE3EC',
           200: '#B8C7D9',
@@ -51,9 +50,9 @@ export default {
           workspace: 'var(--alsm-workspace-bg, #EEF1F6)',
           header: 'var(--alsm-header-bg, #FFFFFF)',
           card: 'var(--alsm-card-bg, #FFFFFF)',
-          primary: 'var(--alsm-corporate-primary, #244A70)',
-          primaryHover: 'var(--alsm-corporate-primary-hover, #1B3856)',
-          primaryActive: 'var(--alsm-corporate-primary-active, #13283E)',
+          primary: 'var(--color-primary)',
+          primaryHover: 'var(--color-primary-hover)',
+          primaryActive: 'var(--color-primary-active)',
           textPrimary: 'var(--alsm-text-primary, #17263A)',
           textSecondary: 'var(--alsm-text-secondary, #8491A3)',
           border: 'var(--alsm-corporate-border, #DCE3EC)',
@@ -61,9 +60,9 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['"Inter"', '"IBM Plex Sans"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-        heading: ['"Inter"', '"IBM Plex Sans"', 'system-ui', '-apple-system', 'sans-serif'],
-        body: ['"Inter"', '"IBM Plex Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        heading: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        body: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'Fira Code', 'Consolas', 'Courier New', 'monospace'],
       },
       boxShadow: {

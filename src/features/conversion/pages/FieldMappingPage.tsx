@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Search, AlertTriangle, Save, CheckCircle2 } from 'lucide-react';
+import { Search, AlertTriangle, Save, CheckCircle2, History } from 'lucide-react';
 import { conversionService } from '../services/conversion.service';
 import { validationService } from '../services/validation.service';
 import type { FieldMapping } from '../types/conversion';
 import { ROUTES } from '@/shared/constants/routes';
 import { Input } from '@/shared/ui/Input';
+import { NumericInput } from '@/shared/ui/NumericInput';
 import { Button } from '@/shared/ui/Button';
 import { LiveTsxRenderer } from '../components/LiveTsxRenderer';
 import { CodeEditor } from '../components/CodeEditor';
-import { isDisplayableCodeFile } from '../utils/screenGenerator';
+import { isDisplayableCodeFile, findMatchingCodeFile, findMatchingMetadataFile } from '../utils/screenGenerator';
 import { conversionKeys } from '../queries/conversionKeys';
 import { validationKeys } from '../queries/validationKeys';
 import { projectService } from '@/features/projects/services/project.service';
@@ -76,12 +77,17 @@ export const FieldMappingPage: React.FC = () => {
       setMappingsLoading(false);
     });
 
-    conversionService.getLatestConversion(projectId, screenId).then((job) => {
+    Promise.all([
+      conversionService.getLatestConversion(projectId, screenId),
+      conversionService.getScreenById(screenId).catch(() => null),
+    ]).then(([job, screenData]) => {
       if (cancelled || !job) return;
+      const targetScreenName = screenData?.name || screenId;
       conversionService.getConversionResult(job.id).then((result) => {
         if (cancelled) return;
-        const tsxFile = result.files.find(
-          (f) => f.relativePath.endsWith('.tsx') && isDisplayableCodeFile(f.relativePath),
+        const tsxFile = findMatchingCodeFile(
+          result.files.filter((f) => f.relativePath.endsWith('.tsx') && isDisplayableCodeFile(f.relativePath)),
+          targetScreenName,
         );
         if (tsxFile) {
           setCodeFilename(tsxFile.relativePath);
@@ -89,12 +95,7 @@ export const FieldMappingPage: React.FC = () => {
           const cachedCode = localStorage.getItem(`alsm_custom_code_${projectId}_${screenId}`);
           setTsxCode(cachedCode || tsxFile.content);
         }
-        const jsonFile = result.files.find(
-          (f) =>
-            f.relativePath.endsWith('.model.json') ||
-            f.relativePath.endsWith('.metadata.json') ||
-            f.relativePath.endsWith('.json')
-        );
+        const jsonFile = findMatchingMetadataFile(result.files, targetScreenName);
         if (jsonFile?.content) {
           try {
             const raw = JSON.parse(jsonFile.content);
@@ -265,12 +266,19 @@ export const FieldMappingPage: React.FC = () => {
       <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Automated Field Mapping</h1>
-          <p className="text-xs text-slate-500 mt-1">Configure structural component mapping and field validation rules between legacy fields and target React props.</p>
         </div>
 
         <div className="flex space-x-2.5 flex-wrap gap-2">
           <Button variant="secondary" onClick={() => navigate(ROUTES.PROJECTS.REVIEW(projectId, screenId))} className="text-xs font-semibold">
             Cancel
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => navigate(ROUTES.PROJECTS.HISTORY(projectId, screenId))}
+            className="text-xs font-semibold border-slate-300 text-slate-700 hover:bg-slate-50 space-x-1.5"
+          >
+            <History className="w-4 h-4 text-slate-500" />
+            <span>Version History</span>
           </Button>
           <Button
             variant="outline"
@@ -283,7 +291,7 @@ export const FieldMappingPage: React.FC = () => {
             <Button
               onClick={handleSaveCode}
               isLoading={loading}
-              className="space-x-1.5 text-xs font-semibold bg-[#244A70] hover:bg-[#1B3856]"
+              className="space-x-1.5 text-xs font-semibold bg-primary hover:bg-primary-hover"
             >
               <Save className="w-4 h-4" />
               <span>Save Code & Proceed to AI Validation</span>
@@ -293,7 +301,7 @@ export const FieldMappingPage: React.FC = () => {
               onClick={handleSave}
               isLoading={loading}
               disabled={mappingsLoading}
-              className="space-x-1.5 text-xs font-semibold bg-[#244A70] hover:bg-[#1B3856]"
+              className="space-x-1.5 text-xs font-semibold bg-primary hover:bg-primary-hover"
             >
               <Save className="w-4 h-4" />
               <span>Save & Re-convert (Create Version v2)</span>
@@ -303,9 +311,19 @@ export const FieldMappingPage: React.FC = () => {
       </div>
 
       {savedMsg && (
-        <div className="bg-[#ECFDF3] border border-[#ABEFC6] text-[#079455] p-4 rounded-xl text-sm font-medium flex items-center space-x-2">
-          <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
-          <span>{savedMsg}</span>
+        <div className="bg-[#ECFDF3] border border-[#ABEFC6] text-[#079455] p-4 rounded-xl text-sm font-medium flex items-center justify-between gap-3">
+          <div className="flex items-center space-x-2">
+            <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+            <span>{savedMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate(ROUTES.PROJECTS.HISTORY(projectId, screenId))}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#067647] hover:underline shrink-0 cursor-pointer"
+          >
+            <History className="w-4 h-4" />
+            <span>View Versions</span>
+          </button>
         </div>
       )}
 
@@ -356,7 +374,7 @@ export const FieldMappingPage: React.FC = () => {
                   size="sm"
                   onClick={handleSaveCode}
                   isLoading={loading}
-                  className="text-xs font-semibold px-3 py-1 bg-[#244A70] hover:bg-[#1B3856] text-white space-x-1"
+                  className="text-xs font-semibold px-3 py-1 bg-primary hover:bg-primary-hover text-white space-x-1"
                 >
                   <Save className="w-4 h-4" />
                   <span>Save Code & Proceed to AI Validation &rarr;</span>
@@ -410,7 +428,7 @@ export const FieldMappingPage: React.FC = () => {
           No field mapping has been saved for this screen yet.
         </div>
       ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 min-w-0">
         <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-4 shadow-sm">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Legacy Source Fields</h3>
 
@@ -449,7 +467,7 @@ export const FieldMappingPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-6 space-y-6 shadow-sm">
+        <div className="xl:col-span-2 bg-white border border-slate-200 rounded-xl p-6 space-y-6 shadow-sm min-w-0">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Component Mapping & Validation — <span className="font-mono text-slate-900 font-bold">{selectedMapping.legacyField.name}</span>
           </h3>
@@ -512,17 +530,21 @@ export const FieldMappingPage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
+              <NumericInput
                 label="Min Length"
-                type="number"
-                value={selectedMapping.componentMapping.minLength}
-                onChange={(e) => handleUpdateCurrent('minLength', parseInt(e.target.value) || 0)}
+                integer
+                min={0}
+                validateOnBlur
+                value={selectedMapping.componentMapping.minLength ?? ''}
+                onValueChange={(val) => handleUpdateCurrent('minLength', val === '' ? undefined : val)}
               />
-              <Input
+              <NumericInput
                 label="Max Length"
-                type="number"
-                value={selectedMapping.componentMapping.maxLength}
-                onChange={(e) => handleUpdateCurrent('maxLength', parseInt(e.target.value) || 0)}
+                integer
+                min={0}
+                validateOnBlur
+                value={selectedMapping.componentMapping.maxLength ?? ''}
+                onValueChange={(val) => handleUpdateCurrent('maxLength', val === '' ? undefined : val)}
               />
             </div>
 

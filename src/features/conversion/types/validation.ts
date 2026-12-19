@@ -72,6 +72,10 @@ export interface CodeLocation {
 }
 
 export interface ValidationRun {
+  truncatedFileCount?: number;
+  stale?: boolean;
+  waitReason?: 'AI_QUOTA' | 'TENANT_CAPACITY';
+  eligibleAt?: string;
   id: string;
   organizationId: string;
   projectId: string;
@@ -139,4 +143,52 @@ export type HumanReviewTargetStatus = Exclude<
 export interface ReviewFindingInput {
   status: HumanReviewTargetStatus;
   reviewNote?: string;
+}
+
+export type AiFixSuggestionStatus =
+  | 'PENDING_REVIEW'
+  | 'VALIDATED'
+  | 'VALIDATION_FAILED'
+  | 'APPROVED_APPLIED'
+  | 'REJECTED'
+  | 'STALE';
+
+export interface AiFixSuggestion {
+  id: string;
+  organizationId: string;
+  projectId: string;
+  conversionJobId: string;
+  validationRunId: string;
+  findingId: string;
+  targetFilePath: string;
+  artifactSha256: string;
+  originalContent: string;
+  proposedContent: string;
+  originalSnippet: string;
+  proposedSnippet: string;
+  explanation: string;
+  patchSummary: string;
+  provider: string;
+  model: string;
+  redactionCount: number;
+  minimizedSourceChars: number;
+  minimizedTargetChars: number;
+  originalTargetChars: number;
+  status: AiFixSuggestionStatus;
+  validationReport?: {
+    passed: boolean;
+    issueCount: number;
+    diagnostics: string[];
+    checkedAt: string;
+  };
+  buildReport?: {
+    passed: boolean;
+    compiler: string;
+    diagnostics: string[];
+    checkedAt: string;
+  };
+  previousResultReference?: string;
+  appliedResultReference?: string;
+  createdAt: string;
+  updatedAt: string;
 }

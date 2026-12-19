@@ -1,9 +1,7 @@
 import type { AxiosProgressEvent } from 'axios';
-import { mockDiagnosticsLogs } from '@/mocks/diagnostics.mock';
 import { apiClient } from '@/services/api/apiClient';
 import type { ConversionResultBundle, FieldMapping, MethodMappingEntry, MethodMappingView } from '../types/conversion';
 import type { LegacyScreen } from '@/features/screens/types/screen';
-import type { DiagnosticLog } from '@/features/diagnostics/types/diagnostics';
 import type { ProgramAnalysis } from '@/features/screens/types/copybookDependency';
 
 /** Shape returned by the real backend — see ScreenRecord in ALSM_WEB_BE. */
@@ -63,6 +61,8 @@ export interface UploadConversionSourceResult {
   inputReference: string;
   files: { name: string; sizeBytes: number }[];
   screens: LegacyScreen[];
+  detectedDataEntries?: string[];
+  dataDatasets?: { id: string; fileName: string; status: string }[];
 }
 
 interface FieldMappingResponse {
@@ -84,6 +84,14 @@ export class ConversionService {
     }
   }
 
+  async getScreenSource(screenId: string): Promise<{ name: string; content: string; sourceType: string; linesOfCode: number } | null> {
+    try {
+      return await apiClient.get<{ name: string; content: string; sourceType: string; linesOfCode: number }>(`/screens/${screenId}/source`);
+    } catch {
+      return null;
+    }
+  }
+
   /** Real COBOL copybook dependency analysis for one screen (computed by the backend at
    * upload time). No mock fallback — a real failure here must surface as a real error. */
   async getCopybookDependencies(screenId: string): Promise<ProgramAnalysis> {
@@ -100,6 +108,31 @@ export class ConversionService {
     }
   }
 
+  async createUploadSession(
+    projectId: string,
+    files: { clientFileId: string; fileName: string; relativePath?: string; sizeBytes: number }[],
+  ): Promise<import('../utils/resilientUpload').UploadSessionState> {
+    return apiClient.post(`/projects/${projectId}/conversion-sources/sessions`, { files });
+  }
+
+  async getUploadSession(
+    projectId: string,
+    sessionId: string,
+  ): Promise<import('../utils/resilientUpload').UploadSessionState> {
+    return apiClient.get(`/projects/${projectId}/conversion-sources/sessions/${encodeURIComponent(sessionId)}`);
+  }
+
+  async finalizeUploadSession(
+    projectId: string,
+    sessionId: string,
+  ): Promise<import('../utils/resilientUpload').UploadSessionState> {
+    return apiClient.post(`/projects/${projectId}/conversion-sources/sessions/${encodeURIComponent(sessionId)}/finalize`);
+  }
+
+  async cancelUploadSession(projectId: string, sessionId: string): Promise<void> {
+    await apiClient.post(`/projects/${projectId}/conversion-sources/sessions/${encodeURIComponent(sessionId)}/cancel`);
+  }
+
   /** Uploads real legacy source files (BMS/DSPF or COBOL + copybooks) to the backend. The
    * backend persists both the file bytes and a real Screen record per uploaded program/screen —
    * nothing is simulated and nothing needs to be re-registered client-side afterward. */
@@ -107,20 +140,49 @@ export class ConversionService {
     projectId: string,
     files: File[],
     onUploadProgress?: (percent: number) => void,
+    options?: {
+      classifyDataFiles?: boolean;
+      sessionId?: string;
+      batchId?: string;
+      idempotencyKey?: string;
+      deferDependencyAnalysis?: boolean;
+      signal?: AbortSignal;
+      timeout?: number;
+    },
   ): Promise<UploadConversionSourceResult> {
     const form = new FormData();
     files.forEach((file) => form.append('files', file));
+    const params = new URLSearchParams();
+    if (options?.classifyDataFiles) params.set('classifyDataFiles', 'true');
+    if (options?.deferDependencyAnalysis) params.set('deferDependencyAnalysis', 'true');
+    const qs = params.toString();
+    const url = qs
+      ? `/projects/${projectId}/conversion-sources?${qs}`
+      : `/projects/${projectId}/conversion-sources`;
+    const headers: Record<string, string> = {};
+    if (options?.sessionId) headers['x-upload-session-id'] = options.sessionId;
+    if (options?.batchId) headers['x-upload-batch-id'] = options.batchId;
+    if (options?.idempotencyKey) headers['x-idempotency-key'] = options.idempotencyKey;
     const response = await apiClient.postForm<{
       inputReference: string;
       files: { name: string; sizeBytes: number }[];
       screens: ScreenRecordDto[];
-    }>(`/projects/${projectId}/conversion-sources`, form, {
+      detectedDataEntries?: string[];
+      dataDatasets?: { id: string; fileName: string; status: string }[];
+    }>(url, form, {
+      ...(Object.keys(headers).length > 0 ? { headers } : {}),
+      ...(options?.signal ? { signal: options.signal } : {}),
+      ...(options?.timeout !== undefined ? { timeout: options.timeout } : {}),
       onUploadProgress: (event: AxiosProgressEvent) => {
         if (!onUploadProgress || !event.total) return;
         onUploadProgress(Math.round((event.loaded / event.total) * 100));
       },
     });
-    return { ...response, screens: response.screens.map(toLegacyScreen) };
+    return {
+      ...response,
+      files: response.files ?? [],
+      screens: (response.screens ?? []).map(toLegacyScreen),
+    };
   }
 
   /** Creates a single conversion job. Jobs start QUEUED — there is no fake instant success; poll getLatestConversion for real status. */
@@ -146,7 +208,11 @@ export class ConversionService {
   async bulkConvertScreens(projectId: string, screenIds: string[]): Promise<ConversionJob[]> {
     // Real conversion jobs start QUEUED — the real per-screen status now comes from the
     // backend (synced onto the Screen record as its job progresses), not a local guess.
-    return apiClient.post<ConversionJob[]>(`/projects/${projectId}/conversions/bulk`, { screenIds });
+    return apiClient.post<ConversionJob[]>(
+      `/projects/${projectId}/conversions/bulk`,
+      { screenIds },
+      { timeout: 120000 },
+    );
   }
 
   async getProjectConversions(projectId: string): Promise<ConversionJob[]> {
@@ -287,13 +353,13 @@ export class ConversionService {
     );
   }
 
-  async getDiagnosticsLogs(_projectId: string): Promise<DiagnosticLog[]> {
-    return mockDiagnosticsLogs;
-  }
-
-  async applyDiagnosticPatch(_logId: string): Promise<boolean> {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    return true;
+  async aiRemediate(
+    projectId: string,
+    screenId: string,
+  ): Promise<{ message: string; jobId: string }> {
+    return apiClient.post<{ message: string; jobId: string }>(
+      `/projects/${projectId}/screens/${screenId}/ai-remediate`,
+    );
   }
 }
 

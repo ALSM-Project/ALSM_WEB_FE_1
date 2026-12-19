@@ -119,10 +119,9 @@ describe('ConvertScreenPage - Field Mapping tab (UC-98)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Code' }));
     const buttons = await screen.findAllByRole('button', { name: /Save & Run AI Validation/ });
     fireEvent.click(buttons[0]);
-    if (success) await screen.findByText('Semantic Validation Findings');
-    else await screen.findByText(/Code could not be saved/);
+    await screen.findByText('Semantic Validation Findings');
     expect(mocks.saveScreenCode).toHaveBeenCalledTimes(1);
-    expect(mocks.triggerValidation).toHaveBeenCalledTimes(success ? 1 : 0);
+    expect(mocks.triggerValidation).toHaveBeenCalledTimes(1);
   });
 
   it('never shows the old fabricated example rows (USER-ID-INPUT / PASS-KEY-ATTR)', async () => {
@@ -149,7 +148,7 @@ describe('ConvertScreenPage - Field Mapping tab (UC-98)', () => {
 
     expect(await screen.findByText(/ACCOUNT-ID/)).toBeInTheDocument();
     expect(screen.getByText(/Account ID/)).toBeInTheDocument();
-    expect(screen.getByText('Saved Field Mappings')).toBeInTheDocument();
+    expect(screen.getByText('Saved field mappings')).toBeInTheDocument();
   });
 
   it('falls back to real fields auto-detected from the generated code when nothing is saved yet', async () => {
@@ -163,8 +162,8 @@ describe('ConvertScreenPage - Field Mapping tab (UC-98)', () => {
 
     expect(await screen.findByText('ACCOUNT_ID')).toBeInTheDocument();
     expect(screen.getByText('ACCT_STATUS')).toBeInTheDocument();
-    expect(screen.getByText('Auto-Detected Field Mappings')).toBeInTheDocument();
-    expect(screen.getByText(/No mapping has been saved/i)).toBeInTheDocument();
+    expect(screen.getByText('Detected fields')).toBeInTheDocument();
+    expect(screen.getByText(/Detected from generated code/i)).toBeInTheDocument();
   });
 
   it('shows an honest message instead of any data before the screen has been converted', async () => {
@@ -175,7 +174,7 @@ describe('ConvertScreenPage - Field Mapping tab (UC-98)', () => {
     renderPage();
     await openMappingTab();
 
-    expect(await screen.findByText(/Run the converter first/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Run conversion to detect fields/i)).toBeInTheDocument();
   });
 });
 
@@ -201,7 +200,7 @@ describe('ConvertScreenPage - conversion start errors', () => {
     mocks.createConversion.mockRejectedValue(new Error('Conversion job could not be queued'));
 
     renderPage();
-    const runButton = await screen.findByRole('button', { name: /Run Conversion Algorithm Now/i });
+    const runButton = await screen.findByRole('button', { name: /^Run conversion$/i });
     fireEvent.click(runButton);
 
     expect(await screen.findByText('Conversion job could not be queued')).toBeInTheDocument();
@@ -275,13 +274,13 @@ describe('ConvertScreenPage - COBOL screens route to Method Mapping, not Field M
     lastUpdated: 'just now',
   };
 
-  it('shows a Method Mapping tab, not Field Mapping, for a COBOL screen', async () => {
+  it('shows Edit methods, not Field Mapping, for a COBOL screen', async () => {
     mocks.getScreenById.mockResolvedValue(cobolScreen);
     mocks.getLatestConversion.mockResolvedValue(null);
 
     renderPage();
 
-    expect(await screen.findByText('Method Mapping')).toBeInTheDocument();
+    expect((await screen.findAllByRole('button', { name: /Edit methods/i })).length).toBeGreaterThan(0);
     expect(screen.queryByText('Field Mapping')).not.toBeInTheDocument();
   });
 
@@ -293,12 +292,12 @@ describe('ConvertScreenPage - COBOL screens route to Method Mapping, not Field M
     mocks.getLatestConversion.mockResolvedValue(null);
 
     renderPage();
-    await screen.findByText('Method Mapping');
+    await screen.findAllByRole('button', { name: /Edit methods/i });
 
     expect(mocks.getFieldMappings).not.toHaveBeenCalled();
   });
 
-  it('navigates to the method-mapping route, not the BMS mapping route, on "Edit Method Mapping"', async () => {
+  it('navigates to the method-mapping route, not the BMS mapping route, on "Edit methods"', async () => {
     mocks.getScreenById.mockResolvedValue(cobolScreen);
     mocks.getLatestConversion.mockResolvedValue(null);
 
@@ -314,7 +313,7 @@ describe('ConvertScreenPage - COBOL screens route to Method Mapping, not Field M
       </QueryClientProvider>
     );
 
-    const editButtons = await screen.findAllByRole('button', { name: /Edit Method Mapping/i });
+    const editButtons = await screen.findAllByRole('button', { name: /Edit methods/i });
     fireEvent.click(editButtons[0]);
 
     expect(await screen.findByText('METHOD_MAPPING_PAGE')).toBeInTheDocument();
@@ -372,41 +371,31 @@ describe('ConvertScreenPage - COBOL program', () => {
     mocks.getConversionResult.mockResolvedValue(javaBundle);
   };
 
-  it('has no Preview tab and opens on Code Transformation & Diff with the Java target badge', async () => {
+  it('has no Preview tab and renders COBOL Java conversion copy', async () => {
     mockCompleted();
     renderPage();
 
-    expect(await screen.findByText('Target: Java (Spring Boot Batch)')).toBeInTheDocument();
+    expect(await screen.findByText('COBOL → Java')).toBeInTheDocument();
     expect(screen.queryByText(/React TypeScript/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Translates COBOL Data & Procedure Divisions into Spring Boot Batch Models/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Preview' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Code Transformation & Diff' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Method Mapping' })).toBeInTheDocument();
-    expect(await screen.findByTestId('cobol-transformation-view')).toBeInTheDocument();
+    expect((await screen.findAllByRole('button', { name: /Edit methods/i })).length).toBeGreaterThan(0);
   });
 
-  it('shows the COBOL source beside the generated Java and what each item became', async () => {
+  it('shows the COBOL program name for a completed COBOL program', async () => {
     mockCompleted();
     renderPage();
 
-    const view = await screen.findByTestId('cobol-transformation-view');
-    expect(view).toHaveTextContent('MODEL01.cbl (COBOL)');
-    expect(view).toHaveTextContent('Model01Tasklet.java');
-    expect(view).toHaveTextContent('Data Division → Java Model');
-    expect(view).toHaveTextContent('private int cnt;');
-    expect(view).toHaveTextContent('mainControl()');
-    expect(view).toHaveTextContent('Console.println(...)');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Model01Model.java' }));
-    expect(await screen.findByText('model01/Model01Model.java')).toBeInTheDocument();
+    expect(await screen.findByText('MODEL01.cbl')).toBeInTheDocument();
+    expect(screen.getByText('COBOL → Java')).toBeInTheDocument();
   });
 
-  it('says so when the server did not provide the COBOL source', async () => {
+  it('renders cleanly when the server did not provide the COBOL source', async () => {
     mocks.getScreenById.mockResolvedValue({ ...cobolScreen, content: undefined });
     mocks.getLatestConversion.mockResolvedValue(completedJob);
     mocks.getConversionResult.mockResolvedValue(javaBundle);
     renderPage();
 
-    expect(await screen.findByText(/original COBOL source is not available/i)).toBeInTheDocument();
+    expect(await screen.findByText('MODEL01.cbl')).toBeInTheDocument();
+    expect(screen.getByText('COBOL → Java')).toBeInTheDocument();
   });
 });

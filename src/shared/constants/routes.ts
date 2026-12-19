@@ -12,6 +12,10 @@ export const ROUTES = {
   },
   DASHBOARD: '/dashboard',
   CONTRACTS: '/contracts',
+  COLLABORATION: {
+    MEETING_SCHEDULER: '/workspace/contact',
+    FEEDBACK: '/collaboration/feedback',
+  },
   ACCOUNT: {
     PROFILE: '/account/profile',
     CONTRACTS: '/account/contracts',
@@ -36,6 +40,7 @@ export const ROUTES = {
     MAPPING: (projectId = ':projectId', screenId = ':screenId') => `/projects/${projectId}/screens/${screenId}/mapping`,
     METHOD_MAPPING: (projectId = ':projectId', screenId = ':screenId') => `/projects/${projectId}/screens/${screenId}/method-mapping`,
     REVIEW: (projectId = ':projectId', screenId = ':screenId') => `/projects/${projectId}/screens/${screenId}/review`,
+    DATA_MIGRATION: (id = ':projectId') => `/projects/${id}/data-migration`,
     EXPORT: (id = ':projectId') => `/projects/${id}/export`,
     DIAGNOSTICS: (id = ':projectId') => `/projects/${id}/diagnostics`,
   },

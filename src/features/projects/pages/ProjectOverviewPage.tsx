@@ -31,7 +31,7 @@ const LEGACY_TYPE_LABEL: Record<string, string> = {
 const TARGET_FRAMEWORK_LABEL: Record<string, string> = {
   BMS_DSPF_TO_REACT: 'React 19 (TypeScript + Tailwind)',
   BMS_DSPF_TO_FRONTEND: 'React 19 (TypeScript + Tailwind)',
-  COBOL_TO_JAVA: 'Java 21 + Spring Boot Batch',
+  COBOL_TO_JAVA: 'Java + Spring Boot Batch',
 };
 
 export const ProjectOverviewPage: React.FC = () => {
@@ -97,7 +97,7 @@ export const ProjectOverviewPage: React.FC = () => {
         <div className="pt-2 flex items-center justify-center space-x-3">
           <Button
             onClick={() => navigate(ROUTES.PROJECTS.LIST)}
-            className="bg-[#244A70] hover:bg-[#1B3856] text-white text-xs font-bold px-4 py-2"
+            className="bg-primary hover:bg-primary-hover text-white text-xs font-bold px-4 py-2"
           >
             Back to Projects List
           </Button>
@@ -123,7 +123,7 @@ export const ProjectOverviewPage: React.FC = () => {
       btnText: 'Upload Sources',
     },
     {
-      title: '2. Analyze & Prepare (Passes 1-2.4)',
+      title: '2. Analyze & Prepare ',
       desc: 'Project index, CICS normalization, preprocessing, AST parsing, symbol resolution, and CFG.',
       icon: Layers,
       link: ROUTES.PROJECTS.SCREENS(projectId),
@@ -137,18 +137,18 @@ export const ProjectOverviewPage: React.FC = () => {
       btnText: 'Inspect Mapping',
     },
     {
-      title: '4. Convert to Java (Pass 2.5)',
+      title: '4. Convert to Java',
       desc: 'Transpile divisions, statements, and SQL into Java Spring Boot components.',
       icon: Cpu,
       link: ROUTES.PROJECTS.SCREENS(projectId),
       btnText: 'Transpile to Java',
     },
     {
-      title: '5. Validate & Build (Pass 3)',
-      desc: 'Assemble Spring Batch project scaffold and verify compilation with Maven build verification.',
+      title: '5. Validate Conversion ',
+      desc: 'Run AI validation on converted programs and review the findings.',
       icon: ShieldCheck,
       link: ROUTES.PROJECTS.SCREENS(projectId),
-      btnText: 'Validate & Build',
+      btnText: 'Validate Conversion',
     },
     {
       title: '6. Review Results & Findings',
@@ -236,14 +236,14 @@ export const ProjectOverviewPage: React.FC = () => {
             <div className="flex items-center space-x-3 text-xs text-[#42526E] font-mono">
               <span>Legacy: <strong className="text-[#091E42]">{LEGACY_TYPE_LABEL[project.conversionType] || 'COBOL / Legacy'}</strong></span>
               <span>&rarr;</span>
-              <span>Target: <strong className="text-[#244A70]">{TARGET_FRAMEWORK_LABEL[project.conversionType] || 'Java 21'}</strong></span>
+              <span>Target: <strong className="text-[#244A70]">{TARGET_FRAMEWORK_LABEL[project.conversionType] || 'Java'}</strong></span>
             </div>
           </div>
 
           <div className="flex items-center space-x-2 shrink-0">
             <Button
               onClick={() => navigate(ROUTES.PROJECTS.UPLOAD(projectId))}
-              className="bg-[#244A70] hover:bg-[#1B3856] text-white text-xs font-bold space-x-1.5 shadow-2xs"
+              className="bg-primary hover:bg-primary-hover text-white text-xs font-bold space-x-1.5 shadow-2xs"
             >
               <Upload className="w-4 h-4" />
               <span>{isCobol ? 'Upload COBOL Sources' : 'Upload Legacy Source'}</span>
@@ -272,7 +272,7 @@ export const ProjectOverviewPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate(ROUTES.PROJECTS.SCREENS(projectId))}
-            className="bg-[#F7F9FC] border border-[#D9E2EC] hover:border-[#244A70] p-3 rounded-xl text-center cursor-pointer transition-all hover:scale-[1.02] shadow-2xs"
+            className="bg-[#F7F9FC] border border-[#D9E2EC] hover:border-brand-accent p-3 rounded-xl text-center cursor-pointer transition-all hover:scale-[1.02] shadow-2xs"
             title={isCobol ? 'Click to view all programs' : 'Click to view all screens'}
           >
             <div className="text-xs font-semibold text-[#6B778C]">{isCobol ? 'Total Programs' : 'Total Screens'}</div>
@@ -337,7 +337,6 @@ export const ProjectOverviewPage: React.FC = () => {
       <div className="bg-white border border-[#D9E2EC] rounded-2xl p-6 shadow-2xs space-y-4">
         <div>
           <h2 className="text-base font-bold text-[#091E42]">Modernization Golden Path</h2>
-          <p className="text-xs text-[#6B778C]">Step-by-step legacy conversion modules in this workspace</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

@@ -1,3 +1,5 @@
+import { ContractBillingPanel } from '../components/ContractBillingPanel';
+import { fragmentHandoff, workspaceOrigin } from '@/app/handoffUrl';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -10,7 +12,6 @@ import {
   CreditCard,
   QrCode,
   Copy,
-  ExternalLink,
   Download,
   Check,
   Lock,
@@ -18,15 +19,13 @@ import {
   RefreshCw,
   AlertTriangle,
   Eye,
-  Sparkles,
   ArrowRight,
   Eraser,
   PenTool,
 } from 'lucide-react';
 import { Button, toast } from '@/shared/ui';
 import { billingService } from '../services/billing.service';
-import { generateCleanBankQrDataUrl } from '../../../shared/utils/bank-qr.helper';
-import { env } from '@/shared/constants/env';
+import { documentError } from '@/shared/utils/documentBlob';
 import { ContractPreviewModal } from '../components/ContractPreviewModal';
 import { tokenStore } from '@/services/api/tokenStore';
 
@@ -179,23 +178,41 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
   );
 
   const getWeb3HandoffUrl = (baseUrl: string) => {
-    const cleanBase = baseUrl.replace(/\/+$/, '');
+    const cleanBase = workspaceOrigin(baseUrl);
     const accessToken = tokenStore.getAccessToken();
     const refreshToken = tokenStore.getRefreshToken();
     if (accessToken && refreshToken) {
-      return `${cleanBase}/auth/callback#access_token=${encodeURIComponent(accessToken)}&refresh_token=${encodeURIComponent(refreshToken)}`;
+      return fragmentHandoff(new URL('/auth/callback', cleanBase), { accessToken, refreshToken });
     }
     return cleanBase;
   };
 
-  const web3PortalUrl = contract?.web3Activation?.web3PortalUrl || 'http://localhost:3003';
+  // Paid, but the workspace was not activated: Web 3 is not ready, so do not send the customer there.
+  const isProvisioningIncomplete = ['PROVISIONING_FAILED', 'PENDING_PROVISIONING'].includes(
+    contract?.web3Activation?.activationStatus ?? '',
+  );
+  const web3PortalUrl = workspaceOrigin(contract?.web3Activation?.web3PortalUrl);
 
-  // Auto redirect countdown to Web 3
+  // Payment-schedule contracts open Web 3 once the activation stage is paid. Redirect only
+  // when this page saw the contract waiting first, so reopening an active contract later
+  // still lets the customer read it.
+  const isScheduleActivated = Boolean(
+    contract?.billingTerms && (rawActivationStatus === 'COMPLETED' || rawContractStatus === 'ACTIVE'),
+  );
+  const sawPendingActivationRef = useRef(false);
+  const sawPendingPaymentRef = useRef(false);
   useEffect(() => {
-    if (isPaymentVerified && redirectCountdown === null) {
-      setRedirectCountdown(3);
-    }
-  }, [isPaymentVerified, redirectCountdown]);
+    if (contract?.billingTerms && !isScheduleActivated) sawPendingActivationRef.current = true;
+    if (contract && !contract.billingTerms && !isPaymentVerified) sawPendingPaymentRef.current = true;
+  }, [contract, isScheduleActivated, isPaymentVerified]);
+
+  // Auto redirect countdown to Web 3 (only when payment/activation happened during this session)
+  useEffect(() => {
+    if (redirectCountdown !== null) return;
+    const legacyPaid = !contract?.billingTerms && isPaymentVerified && !isProvisioningIncomplete && sawPendingPaymentRef.current;
+    const scheduleJustActivated = isScheduleActivated && sawPendingActivationRef.current;
+    if (legacyPaid || scheduleJustActivated) setRedirectCountdown(3);
+  }, [isPaymentVerified, isProvisioningIncomplete, isScheduleActivated, redirectCountdown, contract?.billingTerms]);
 
   useEffect(() => {
     if (redirectCountdown === null) return;
@@ -215,26 +232,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
       setCleanQrDataUrl('');
       return;
     }
-    const inv = contract.invoice;
-    const ctrNum = contract.contractNumber || '';
-    const defRef = inv?.invoiceNumber || (ctrNum ? `INV-${ctrNum.replace('ALSM-CTR-', '')}` : 'ALSM-PAY');
-    const defAmt = inv?.amountVnd || contract.totalValue || 12100;
-    const qp = contract.qrPayment;
-
-    if (qp?.qrDataUrl && !qp.qrDataUrl.includes('vietqr.io')) {
-      setCleanQrDataUrl(qp.qrDataUrl);
-      return;
-    }
-
-    generateCleanBankQrDataUrl({
-      bankBin: '970422',
-      accountNumber: qp?.accountNumber || '0899886249',
-      accountName: qp?.accountName || 'ALSM TECHNOLOGY SOLUTIONS',
-      amount: qp?.amountVnd || defAmt,
-      message: qp?.referenceCode || defRef,
-    })
-      .then(setCleanQrDataUrl)
-      .catch((err) => console.error('[ContractDetailPage] Failed to generate clean QR:', err));
+    setCleanQrDataUrl(contract.qrPayment?.qrDataUrl || '');
   }, [contract, isCustomerSigned]);
 
   useEffect(() => {
@@ -245,14 +243,14 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
   useEffect(() => {
     if (!contract) return;
     // Stop polling if already verified and active
-    if (isPaymentVerified) return;
+    if (contract.billingTerms ? isScheduleActivated : isPaymentVerified) return;
 
     const interval = setInterval(() => {
       fetchContract(true);
     }, 3000);
 
     return () => clearInterval(interval);
-  }, [contractId, isPaymentVerified, contract?.status, contract?.paymentStatus]);
+  }, [contractId, isPaymentVerified, isScheduleActivated, contract?.status, contract?.paymentStatus]);
 
   // Notify when payment gets verified dynamically
   useEffect(() => {
@@ -333,9 +331,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
       setDownloadingPdf(true);
       await billingService.downloadContractPdf(contract.id || contractId!, contract.contractNumber);
     } catch (err) {
-      console.error('[ContractDetailPage] Download PDF failed:', err);
-      const apiBase = env.apiBaseUrl.replace(/\/+$/, '');
-      window.open(`${apiBase}/api/v1/enterprise-contracts/${contract.id || contractId}/pdf?download=true`, '_blank');
+      toast.error(documentError(err), { title: 'PDF download' });
     } finally {
       setDownloadingPdf(false);
     }
@@ -358,7 +354,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
         </div>
         <h2 className="text-xl font-bold text-slate-900 mb-2">Contract Not Found</h2>
         <p className="text-sm text-slate-600 mb-6">{error || 'This contract does not exist or you do not have permission to view it.'}</p>
-        <Button onClick={() => navigate('/contracts')} className="bg-[#244A70] hover:bg-[#1B3856] text-white">
+        <Button onClick={() => navigate('/contracts')} className="bg-primary hover:bg-primary-hover text-white">
           Back to Contracts
         </Button>
       </div>
@@ -369,13 +365,13 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
   const invoice = contract.invoice;
   const contractNumber = contract.contractNumber || '';
   const defaultRefCode = invoice?.invoiceNumber || (contractNumber ? `INV-${contractNumber.replace('ALSM-CTR-', '')}` : 'ALSM-PAY');
-  const defaultAmount = invoice?.amountVnd || contract.totalValue || 12100;
+  const defaultAmount = invoice?.amountVnd ?? contract.totalValue;
 
   const qrPayment = contract.qrPayment || {
     qrDataUrl: '',
-    bankName: 'MB Bank (Military Commercial Joint Stock Bank)',
-    accountNumber: '0899886249',
-    accountName: 'ALSM TECHNOLOGY SOLUTIONS',
+    bankName: 'Awaiting administrator confirmation',
+    accountNumber: '',
+    accountName: '',
     referenceCode: defaultRefCode,
     amountVnd: defaultAmount,
     currency: contract.currency || 'VND',
@@ -417,10 +413,13 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
             <Clock className="w-3.5 h-3.5" /> Pending Signature
           </span>
         );
+      case 'Expired':
+      case 'Suspended':
+      case 'Terminated':
       case 'Cancelled':
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
-            <AlertCircle className="w-3.5 h-3.5" /> Cancelled
+            <AlertCircle className="w-3.5 h-3.5" /> {status}
           </span>
         );
       case 'Draft':
@@ -536,13 +535,16 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
             {getActivationStatusBadge()}
           </div>
           <p className="text-sm text-slate-600 mt-1 font-medium">{contract.title}</p>
+          {isProvisioningIncomplete && (
+            <p role="status" className="text-xs text-amber-700 mt-1 font-semibold">{contract.web3Activation?.message}</p>
+          )}
         </div>
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2.5">
           <Button
             onClick={() => setShowPreviewModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-[#244A70] hover:bg-[#1B3856] rounded-xl shadow-xs transition"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-primary hover:bg-primary-hover rounded-xl shadow-xs transition"
           >
             <Eye className="w-4 h-4" />
             Preview Contract
@@ -573,56 +575,49 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
 
       {/* Top Banner: Stage-based Guidance */}
       {isPaymentVerified ? (
-        <div className="bg-gradient-to-r from-emerald-600 to-teal-700 rounded-2xl p-6 sm:p-7 text-white shadow-xl space-y-4">
+        <div className="bg-[#EEF1F6] border border-[#DCE3EC] rounded-2xl p-6 sm:p-7 shadow-xs space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-full bg-white text-emerald-600 flex items-center justify-center shrink-0 font-bold text-2xl shadow-inner">
-                ✓
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h3 className="text-xl sm:text-2xl font-bold text-[#14263F] tracking-tight">
+                  Service Activated & Resources Allocated Successfully
+                </h3>
+                <span className="px-2.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-[#244A70] text-white">
+                  ACTIVE
+                </span>
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xl sm:text-2xl font-black text-white">
-                    Service Activated & Resources Allocated Successfully!
-                  </h3>
-                  <span className="px-2.5 py-0.5 rounded text-xs font-extrabold uppercase bg-emerald-200 text-emerald-950">
-                    ACTIVE
-                  </span>
-                </div>
-                <p className="text-sm text-emerald-100 mt-1 max-w-2xl">
-                  Payment transaction has been confirmed. Contract <strong className="font-mono text-white">{contract?.contractNumber}</strong> is legally active. Your Web 3 Partner Workspace is ready.
-                </p>
-              </div>
+              <p className="text-sm text-[#475569] mt-1.5 max-w-2xl leading-relaxed">
+                Payment transaction has been confirmed. Contract <strong className="font-mono text-[#14263F] font-semibold">{contract?.contractNumber}</strong> is legally active. Your Web 3 Partner Workspace is ready.
+              </p>
             </div>
             <a
               href={getWeb3HandoffUrl(web3PortalUrl)}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white text-emerald-700 font-extrabold text-sm hover:bg-emerald-50 transition shadow-lg whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white font-semibold text-xs transition-colors shadow-xs whitespace-nowrap"
             >
-              <Sparkles className="w-4 h-4 text-emerald-600" />
-              Access ALSM Partner Portal (Web 3)
-              <ExternalLink className="w-4 h-4" />
+              <span>Access ALSM Partner Portal (Web 3)</span>
+              <ArrowRight className="w-4 h-4" />
             </a>
           </div>
 
-          {/* Automatic Redirection Countdown Banner */}
-          <div className="bg-emerald-950/40 border border-emerald-400/40 rounded-xl p-3 flex items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-300"></span>
-              </span>
+          {/* Automatic Redirection Countdown Banner (only while a redirect is pending) */}
+          {redirectCountdown !== null && (
+          <div className="bg-white border border-[#DCE3EC] rounded-xl p-3.5 flex items-center justify-between flex-wrap sm:flex-nowrap gap-3 text-xs shadow-2xs">
+            <div className="flex items-center gap-2.5 text-[#14263F]">
+              <span className="inline-block w-2 h-2 rounded-full bg-[#244A70]" />
               <span>
-                Redirecting automatically to <strong>ALSM Partner Portal (Web 3)</strong> in{' '}
-                <strong className="text-white text-sm font-mono underline">{redirectCountdown ?? 3} seconds</strong>...
+                Redirecting automatically to <strong className="font-semibold text-[#14263F]">Partner Portal</strong> in{' '}
+                <strong className="text-[#244A70] font-mono font-bold">{redirectCountdown ?? 3}s</strong>...
               </span>
             </div>
             <a
               href={getWeb3HandoffUrl(web3PortalUrl)}
-              className="px-3.5 py-1.5 bg-white text-emerald-800 rounded-lg font-bold hover:bg-emerald-100 transition whitespace-nowrap shadow-xs flex items-center gap-1.5 text-xs"
+              className="px-3.5 py-1.5 bg-[#EEF1F6] hover:bg-[#E2E8F0] text-link border border-[#DCE3EC] rounded-lg font-semibold transition-colors whitespace-nowrap text-xs flex items-center gap-1.5"
             >
-              <span>Go to Web 3 now</span>
+              <span>Open Workspace</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </a>
           </div>
+          )}
         </div>
       ) : isPaymentSubmitted ? (
         <div className="bg-purple-50 border border-purple-200 rounded-2xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -650,7 +645,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
             <div>
               <h3 className="text-base font-bold text-amber-950">Contract Signed — Awaiting Invoice Payment</h3>
               <p className="text-sm text-amber-800 mt-0.5">
-                Contract has been electronically signed. Please settle the invoice using the bank transfer or QR code on the right panel within 72 hours to activate service.
+                {contract.billingTerms ? 'Review the payment conditions in the signed schedule to activate service.' : 'Use the bank transfer or QR code within the invoice payment window to activate service.'}
               </p>
             </div>
           </div>
@@ -680,7 +675,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
           </div>
           <Button
             onClick={() => setShowPreviewModal(true)}
-            className="bg-[#244A70] hover:bg-[#1B3856] text-white font-bold text-xs whitespace-nowrap"
+            className="bg-primary hover:bg-primary-hover text-white font-bold text-xs whitespace-nowrap"
           >
             <Eye className="w-3.5 h-3.5 shrink-0" />
             <span>Preview Full Contract Agreement</span>
@@ -841,7 +836,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                 variant="outline"
                 size="sm"
                 onClick={() => setShowPreviewModal(true)}
-                className="text-xs text-blue-600 border-blue-200 hover:bg-blue-50"
+                className="text-xs text-link border-blue-200 hover:bg-blue-50"
               >
                 <Eye className="w-3.5 h-3.5 shrink-0" />
                 <span>Preview Contract Full</span>
@@ -892,7 +887,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSignContract} className="space-y-4">
+              <form noValidate onSubmit={handleSignContract} className="space-y-4">
                 <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 flex items-start gap-2.5">
                   <PenTool className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                   <div className="space-y-1">
@@ -904,7 +899,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                       <button
                         type="button"
                         onClick={() => setShowPreviewModal(true)}
-                        className="font-bold underline text-blue-800 hover:text-blue-950 cursor-pointer"
+                        className="font-bold underline text-link hover:text-link-hover cursor-pointer"
                       >
                         click here to preview the full legal contract agreement
                       </button>
@@ -962,7 +957,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                       onChange={(e) => setSignerName(e.target.value)}
                       required
                       placeholder="e.g. Truong Minh Khoi"
-                      className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-focus"
                     />
                     <p className="text-[11px] text-slate-500 mt-1">
                       Enter the full legal name of the authorized representative (e.g. Truong Minh Khoi), not a username.
@@ -976,7 +971,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                       onChange={(e) => setSignerTitle(e.target.value)}
                       required
                       placeholder="e.g. Director / Chief Executive"
-                      className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-focus"
                     />
                   </div>
                 </div>
@@ -989,7 +984,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                     onChange={(e) => setSignerEmail(e.target.value)}
                     required
                     placeholder="partner@company.com"
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-focus"
                   />
                 </div>
 
@@ -1000,7 +995,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                     checked={termsAgreed}
                     onChange={(e) => setTermsAgreed(e.target.checked)}
                     required
-                    className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                    className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-focus cursor-pointer"
                   />
                   <label htmlFor="terms-check" className="text-xs text-slate-600 cursor-pointer">
                     I confirm that I am the authorized legal representative of the client enterprise, have reviewed the full contract preview, and agree to execute this digital agreement with cryptographic assurance.
@@ -1010,7 +1005,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                 <Button
                   type="submit"
                   disabled={signingLoading || !termsAgreed || !hasDrawn}
-                  className="w-full bg-[#244A70] hover:bg-[#1B3856] text-white font-bold py-2.5 rounded-xl shadow-xs disabled:opacity-50"
+                  className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-2.5 rounded-xl shadow-xs disabled:opacity-50"
                 >
                   {signingLoading ? 'Executing SHA-256 Digital Signature...' : 'Sign Contract & Generate Payment QR Code'}
                 </Button>
@@ -1050,6 +1045,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
         {/* Right Column: Invoice Details & QR Payment Section (5 Cols) - ALWAYS ACTIVE */}
         <div className="lg:col-span-5 space-y-6">
               {/* Card 1: Invoice Details */}
+              {contract.billingTerms ? <ContractBillingPanel contractId={contract.id || contractId!} /> : (<>
               <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -1123,10 +1119,9 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
               <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-5">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <QrCode className="w-4 h-4 text-blue-600" />
+                    <QrCode className="w-4 h-4 text-[#13263F]" />
                     Direct Bank Transfer (QR Code)
                   </h3>
-                  <span className="text-xs font-semibold text-emerald-600">Auto-Reconciled</span>
                 </div>
 
                 {!isCustomerSigned ? (
@@ -1141,30 +1136,21 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                     </p>
                   </div>
                 ) : isPaymentVerified ? (
-                  <div className="p-6 bg-emerald-50/80 border border-emerald-200 rounded-2xl text-center space-y-3">
-                    <div className="w-14 h-14 bg-emerald-600 text-white rounded-2xl flex items-center justify-center mx-auto shadow-xs">
-                      <CheckCircle2 className="w-8 h-8" />
+                  <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-900">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                        Payment status: Paid
+                      </span>
+                      <span className="text-[11px] text-slate-500 font-mono">
+                        {qrPayment?.referenceCode || invoice?.invoiceNumber}
+                      </span>
                     </div>
-                    <h4 className="text-base font-bold text-emerald-950">
-                      Payment Confirmed & Fully Reconciled
-                    </h4>
-                    <p className="text-xs text-emerald-800 leading-relaxed max-w-sm mx-auto">
-                      Bank transfer transaction has been verified and settled. The payment QR code for this invoice is now archived.
-                    </p>
-                    <div className="pt-2 text-[11px] text-emerald-900 font-mono space-y-0.5">
-                      <div>Confirmed At: {new Date(invoice?.paidAt || Date.now()).toLocaleString('en-US')}</div>
-                      <div>Reconciliation Ref: {qrPayment?.referenceCode || invoice?.invoiceNumber}</div>
-                    </div>
-                    <div className="pt-3">
-                      <a
-                        href={getWeb3HandoffUrl(web3PortalUrl)}
-                        className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        Open ALSM Partner Portal (Web 3)
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </a>
-                    </div>
+                    {invoice?.paidAt && (
+                      <p className="text-[11px] text-slate-500">
+                        Confirmed at {new Date(invoice.paidAt).toLocaleString('en-US')}
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <>
@@ -1191,12 +1177,12 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                       <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
                         <div>
                           <span className="text-[11px] text-slate-500 block">Bank Name</span>
-                          <span className="font-semibold text-slate-800">MB Bank (Military Commercial Joint Stock Bank)</span>
+                          <span className="font-semibold text-slate-800">{qrPayment.bankName}</span>
                         </div>
                         <Button
                           variant="outline"
                           className="h-7 px-2 text-[11px]"
-                          onClick={() => copyToClipboard('MB Bank', 'bank')}
+                          onClick={() => copyToClipboard(qrPayment.bankName, 'bank')}
                         >
                           {copiedKey === 'bank' ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
                         </Button>
@@ -1206,13 +1192,13 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                         <div>
                           <span className="text-[11px] text-slate-500 block">Account Number</span>
                           <span className="font-mono font-bold text-slate-900 text-sm">
-                            {qrPayment?.accountNumber || '0899886249'}
+                            {qrPayment?.accountNumber || ''}
                           </span>
                         </div>
                         <Button
                           variant="outline"
                           className="h-7 px-2 text-[11px]"
-                          onClick={() => copyToClipboard(qrPayment?.accountNumber || '0899886249', 'accNum')}
+                          onClick={() => copyToClipboard(qrPayment?.accountNumber || '', 'accNum')}
                         >
                           {copiedKey === 'accNum' ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
                         </Button>
@@ -1222,13 +1208,13 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                         <div>
                           <span className="text-[11px] text-slate-500 block">Account Holder</span>
                           <span className="font-semibold text-slate-800">
-                            {qrPayment?.accountName || 'ALSM TECHNOLOGY SOLUTIONS'}
+                            {qrPayment?.accountName || ''}
                           </span>
                         </div>
                         <Button
                           variant="outline"
                           className="h-7 px-2 text-[11px]"
-                          onClick={() => copyToClipboard(qrPayment?.accountName || 'ALSM TECHNOLOGY SOLUTIONS', 'accName')}
+                          onClick={() => copyToClipboard(qrPayment?.accountName || '', 'accName')}
                         >
                           {copiedKey === 'accName' ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
                         </Button>
@@ -1263,6 +1249,8 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                   </>
                 )}
               </div>
+              </>
+              )}
 
             
         </div>

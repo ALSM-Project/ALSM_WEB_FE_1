@@ -33,4 +33,13 @@ describe('breadcrumbUtils', () => {
       { label: 'Organization Profile' },
     ]);
   });
+
+  it('includes clickable path on screen/program ObjectId in conversion breadcrumbs', () => {
+    const nodes = generateBreadcrumbs('/projects/proj-1/screens/680659bfb32096f04133cbb7/review');
+    expect(nodes[2]).toEqual({
+      label: '680659BFB32096F04133CBB7',
+      path: '/projects/proj-1/screens/680659bfb32096f04133cbb7/convert',
+    });
+    expect(nodes[3]).toEqual({ label: 'Review Findings' });
+  });
 });

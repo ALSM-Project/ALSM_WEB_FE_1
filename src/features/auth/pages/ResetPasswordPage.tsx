@@ -14,6 +14,8 @@ export const ResetPasswordPage: React.FC = () => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [confirmError, setConfirmError] = useState('');
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -22,8 +24,20 @@ export const ResetPasswordPage: React.FC = () => {
     setError('');
 
     if (!token) return setError('This reset link is missing its token. Please request a new one.');
-    if (newPassword.length < 8) return setError('Password must be at least 8 characters');
-    if (newPassword !== confirmPassword) return setError('Passwords do not match');
+    if (!newPassword) {
+      setPasswordError('Password is required.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setPasswordError('Password must be at least 8 characters.');
+      return;
+    }
+    setPasswordError('');
+    if (newPassword !== confirmPassword) {
+      setConfirmError('Passwords do not match.');
+      return;
+    }
+    setConfirmError('');
 
     setLoading(true);
     try {
@@ -58,7 +72,7 @@ export const ResetPasswordPage: React.FC = () => {
             <p className="text-slate-500 text-sm mt-1">You can now sign in with your new password.</p>
           </div>
           <Link to={ROUTES.PUBLIC.LOGIN}>
-            <Button className="w-full py-3 bg-[#244A70] hover:bg-[#1B3856] text-white font-semibold rounded-xl text-sm transition-colors shadow-sm">
+            <Button className="w-full py-3 bg-primary hover:bg-primary-hover text-white font-semibold rounded-xl text-sm transition-colors shadow-sm">
               Sign In Now
             </Button>
           </Link>
@@ -72,10 +86,10 @@ export const ResetPasswordPage: React.FC = () => {
       variant="recovery"
       eyebrow="ACCOUNT RECOVERY"
       headline="Set Your New Password"
-      description="Update your credentials with strong password protection to access your ALSM enterprise workspace."
+      description="Choose a new password for your account."
     >
       <div className="space-y-6">
-        <Link to={ROUTES.PUBLIC.LOGIN} className="inline-flex items-center space-x-2 text-xs font-semibold text-slate-500 hover:text-[#0652CC] transition-colors">
+        <Link to={ROUTES.PUBLIC.LOGIN} className="inline-flex items-center space-x-2 text-xs font-semibold text-slate-500 hover:text-link-hover transition-colors">
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Sign In</span>
         </Link>
@@ -97,12 +111,16 @@ export const ResetPasswordPage: React.FC = () => {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <PasswordInput
             label="NEW PASSWORD"
             placeholder="••••••••••••"
             value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
+            error={passwordError}
+            onChange={(e) => {
+              setNewPassword(e.target.value);
+              if (passwordError) setPasswordError('');
+            }}
             icon={<Lock className="w-4 h-4 text-slate-400" />}
           />
 
@@ -130,7 +148,11 @@ export const ResetPasswordPage: React.FC = () => {
             label="CONFIRM PASSWORD"
             placeholder="••••••••••••"
             value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            error={confirmError}
+            onChange={(e) => {
+              setConfirmPassword(e.target.value);
+              if (confirmError) setConfirmError('');
+            }}
             icon={<Lock className="w-4 h-4 text-slate-400" />}
           />
           {confirmPassword && newPassword === confirmPassword && (
@@ -142,7 +164,7 @@ export const ResetPasswordPage: React.FC = () => {
 
           <Button 
             type="submit" 
-            className="w-full py-3 bg-[#244A70] hover:bg-[#1B3856] text-white font-semibold rounded-xl text-sm transition-colors shadow-sm" 
+            className="w-full py-3 bg-primary hover:bg-primary-hover text-white font-semibold rounded-xl text-sm transition-colors shadow-sm"
             isLoading={loading}
           >
             Update Password

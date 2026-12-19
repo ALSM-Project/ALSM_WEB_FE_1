@@ -58,7 +58,7 @@ export const COBOL_WORKFLOW_STEPS: WorkflowStep[] = [
   {
     id: 'analyze',
     label: 'Analyze & Prepare',
-    sublabel: 'Transpiler Passes 1–2.4',
+    sublabel: 'Transpiler Passes ',
     description: 'Project index, CICS normalization, preprocessing, AST parsing, symbol resolution, and control flow analysis.',
   },
   {
@@ -69,9 +69,9 @@ export const COBOL_WORKFLOW_STEPS: WorkflowStep[] = [
   },
   {
     id: 'validate',
-    label: 'Validate & Build',
-    sublabel: 'Scaffold & Compiler',
-    description: 'Assemble Spring Batch scaffold and verify compilation with Maven build verification.',
+    label: 'Validate Conversion',
+    sublabel: 'AI Validation',
+    description: 'Run AI validation on converted programs and review the findings.',
   },
   {
     id: 'review',
@@ -165,14 +165,11 @@ export const ModernizationWorkflow: React.FC<ModernizationWorkflowProps> = ({
   return (
     <div className={`bg-white border border-[#E2E8F0] rounded-xl overflow-hidden shadow-xs w-full ${className}`}>
       {/* Header */}
-      <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+      <div className="px-4 sm:px-6 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-bold text-[#0F172A] tracking-tight">
             Modernization Workflow
           </h2>
-          <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
-            Deterministic stage progression for legacy assets
-          </p>
         </div>
         <div className="inline-flex items-center space-x-1.5 bg-[#F0F4F8] border border-[#DCE3EC] px-3 py-1 rounded-full text-xs font-semibold text-[#244A70]">
           <span>Stage {currentIndex + 1} of {steps.length}</span>
@@ -182,21 +179,35 @@ export const ModernizationWorkflow: React.FC<ModernizationWorkflowProps> = ({
       </div>
 
       {/* Stepper Body */}
-      <div className="p-6 lg:p-7">
-        {/* Desktop / Tablet Horizontal Stepper */}
-        <div className="hidden md:flex items-center justify-between relative">
+      <div className="p-4 sm:p-6 lg:p-7">
+        {/* Desktop Horizontal Stepper */}
+        <div className="hidden lg:flex items-center justify-between relative overflow-x-auto pb-1">
           {steps.map((step, idx) => {
-            const isCompleted = idx < currentIndex || completedSteps.includes(step.id as WorkflowStepId);
+            const isStepCompleted = (i: number) =>
+              i < currentIndex || completedSteps.includes(steps[i].id as WorkflowStepId);
+            const isCompleted = isStepCompleted(idx);
             const isCurrent = idx === currentIndex;
+            const isReachable =
+              idx === 0 ||
+              idx <= currentIndex ||
+              isCompleted ||
+              steps.slice(0, idx).every((_, prevIdx) => isStepCompleted(prevIdx));
 
             return (
               <React.Fragment key={step.id}>
                 <button
                   type="button"
-                  onClick={() => onStepClick?.(step.id as WorkflowStepId)}
-                  disabled={!onStepClick}
+                  onClick={() => {
+                    if (isReachable) onStepClick?.(step.id as WorkflowStepId);
+                  }}
+                  disabled={!onStepClick || !isReachable}
+                  title={!isReachable ? 'Complete the previous step first' : undefined}
                   className={`flex items-start space-x-3 text-left transition-colors group ${
-                    onStepClick ? 'cursor-pointer' : 'cursor-default'
+                    onStepClick && isReachable
+                      ? 'cursor-pointer'
+                      : !isReachable
+                      ? 'cursor-not-allowed opacity-55'
+                      : 'cursor-default'
                   }`}
                 >
                   {/* Step Indicator */}
@@ -221,7 +232,7 @@ export const ModernizationWorkflow: React.FC<ModernizationWorkflowProps> = ({
                     <p
                       className={`text-sm font-bold transition-colors ${
                         isCurrent
-                          ? 'text-[#244A70]'
+                          ? 'text-link'
                           : isCompleted
                           ? 'text-[#0F172A]'
                           : 'text-[#64748B] group-hover:text-[#0F172A]'
@@ -248,21 +259,33 @@ export const ModernizationWorkflow: React.FC<ModernizationWorkflowProps> = ({
           })}
         </div>
 
-        {/* Mobile Vertical Stepper */}
-        <div className="md:hidden space-y-3">
+        {/* Mobile / Tablet Vertical Stepper */}
+        <div className="lg:hidden space-y-3">
           {steps.map((step, idx) => {
-            const isCompleted = idx < currentIndex;
+            const isStepCompleted = (i: number) =>
+              i < currentIndex || completedSteps.includes(steps[i].id as WorkflowStepId);
+            const isCompleted = isStepCompleted(idx);
             const isCurrent = idx === currentIndex;
+            const isReachable =
+              idx === 0 ||
+              idx <= currentIndex ||
+              isCompleted ||
+              steps.slice(0, idx).every((_, prevIdx) => isStepCompleted(prevIdx));
 
             return (
               <button
                 key={step.id}
                 type="button"
-                onClick={() => onStepClick?.(step.id as WorkflowStepId)}
-                disabled={!onStepClick}
+                onClick={() => {
+                  if (isReachable) onStepClick?.(step.id as WorkflowStepId);
+                }}
+                disabled={!onStepClick || !isReachable}
+                title={!isReachable ? 'Complete the previous step first' : undefined}
                 className={`w-full flex items-center space-x-3.5 p-3 rounded-lg text-left transition-colors ${
-                  isCurrent
-                    ? 'bg-[#F0F4F8] text-[#244A70]'
+                  !isReachable
+                    ? 'opacity-55 cursor-not-allowed text-[#64748B]'
+                    : isCurrent
+                    ? 'bg-[#F0F4F8] text-link'
                     : 'hover:bg-[#F8FAFC] text-[#0F172A]'
                 }`}
               >
@@ -292,7 +315,7 @@ export const ModernizationWorkflow: React.FC<ModernizationWorkflowProps> = ({
       </div>
 
       {/* Footer Stage Summary */}
-      <div className="px-6 py-4 bg-white border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm">
+      <div className="mx-4 sm:mx-6 py-4 border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm">
         <div className="space-y-0.5">
           <p className="text-[#0F172A] font-semibold text-sm">
             Current stage: <span className="text-[#244A70] font-bold">{currentStepInfo.label}</span>
@@ -304,7 +327,7 @@ export const ModernizationWorkflow: React.FC<ModernizationWorkflowProps> = ({
           <button
             type="button"
             onClick={onActionClick}
-            className="inline-flex items-center space-x-1.5 bg-[#244A70] hover:bg-[#1B3856] text-white text-xs sm:text-sm font-semibold h-9 px-4 rounded-lg shadow-xs hover:shadow-sm shrink-0 cursor-pointer transition-all active:scale-[0.98] group"
+            className="inline-flex items-center space-x-1.5 bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-semibold h-9 px-4 rounded-lg shadow-xs hover:shadow-sm shrink-0 cursor-pointer transition-all active:scale-[0.98] group"
           >
             <span>{actionLabel ?? 'Open Project'}</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />

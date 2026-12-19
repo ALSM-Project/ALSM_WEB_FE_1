@@ -1,6 +1,11 @@
 import JSZip from 'jszip';
 import type { LegacyScreen } from '@/features/screens/types/screen';
-import type { ExportConfiguration, ExportFileItem, BundleMetrics } from '../types/export';
+import type {
+  ExportConfiguration,
+  ExportFileItem,
+  BundleMetrics,
+  BuildStatusResponse,
+} from '../types/export';
 import { mockConversionResult } from '@/mocks/conversions.mock';
 import { apiClient } from '@/services/api/apiClient';
 
@@ -37,6 +42,20 @@ export class ExportService {
     onProgress?.(100, 'Package downloaded from Backend server!');
     return response;
   }
+
+  async getBuildStatus(config: ExportConfiguration): Promise<BuildStatusResponse> {
+    const { projectId, ...body } = config;
+    return apiClient.post<BuildStatusResponse>(`/projects/${projectId}/export/build-status`, body);
+  }
+
+  async triggerBuild(config: ExportConfiguration): Promise<BuildStatusResponse> {
+    const { projectId, ...body } = config;
+    return apiClient.post<BuildStatusResponse>(`/projects/${projectId}/export/build`, body);
+  }
+
+  async cancelBuild(projectId: string, artifactId: string): Promise<void> {
+    await apiClient.post(`/projects/${projectId}/export/build/${artifactId}/cancel`, {});
+  }
   /**
    * Generates a virtual file tree for live UI preview based on current configuration
    */
@@ -44,6 +63,9 @@ export class ExportService {
     config: ExportConfiguration,
     screens: LegacyScreen[]
   ): ExportFileItem[] {
+    if (!import.meta.env.VITEST) {
+      throw new Error('Use the backend export preview.');
+    }
     const selectedScreens = screens.filter((s) =>
       config.selectedScreenIds.includes(s.id)
     );

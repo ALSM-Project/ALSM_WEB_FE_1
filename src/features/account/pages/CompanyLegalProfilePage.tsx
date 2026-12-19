@@ -17,6 +17,7 @@ import {
   companyLegalProfileService,
   type TaxLookupResult,
 } from '../services/companyLegalProfile.service';
+import { OrganizationAiPrivacyCard } from '../components/OrganizationAiPrivacyCard';
 
 const VIETNAM_TAX_REGEX = /^[0-9]{10}(-[0-9]{3})?$/;
 
@@ -197,7 +198,7 @@ export const CompanyLegalProfilePage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Form: Legal Identification with Tax ID Lookup */}
         <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-6 sm:p-7 space-y-6 shadow-xs">
-          <form id="company-profile-form" onSubmit={handleSubmit} className="space-y-6">
+          <form noValidate id="company-profile-form" onSubmit={handleSubmit} className="space-y-6">
             {/* Step 1: Tax ID & Verification */}
             <div className="space-y-3 pb-5 border-b border-slate-100">
               <div className="flex items-center justify-between">
@@ -225,7 +226,7 @@ export const CompanyLegalProfilePage: React.FC = () => {
                       value={taxId}
                       onChange={(e) => handleTaxIdChange(e.target.value)}
                       placeholder="Enterprise 10-digit Tax ID (e.g. 0109876543)"
-                      className="w-full h-11 px-3.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-mono text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
+                      className="w-full h-11 px-3.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-mono text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-focus shadow-2xs"
                       required
                     />
                   </div>
@@ -325,7 +326,7 @@ export const CompanyLegalProfilePage: React.FC = () => {
                   <select
                     value={companyStatus}
                     onChange={(e) => setCompanyStatus(e.target.value)}
-                    className="w-full h-11 px-3.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
+                    className="w-full h-11 px-3.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-focus shadow-2xs"
                   >
                     <option value="ACTIVE">ACTIVE / Operating</option>
                     <option value="PENDING_VERIFICATION">PENDING_VERIFICATION / Pending Verification</option>
@@ -390,7 +391,7 @@ export const CompanyLegalProfilePage: React.FC = () => {
                 type="submit"
                 variant="primary"
                 disabled={isSaving}
-                className="bg-[#244A70] hover:bg-[#1B3856] text-white px-6 py-2.5 text-xs font-bold flex items-center gap-2 shadow-xs"
+                className="bg-primary hover:bg-primary-hover text-white px-6 py-2.5 text-xs font-bold flex items-center gap-2 shadow-xs"
               >
                 {isSaving ? (
                   <>
@@ -444,6 +445,8 @@ export const CompanyLegalProfilePage: React.FC = () => {
               </div>
             </div>
           </div>
+
+          <OrganizationAiPrivacyCard />
         </div>
       </div>
     </div>

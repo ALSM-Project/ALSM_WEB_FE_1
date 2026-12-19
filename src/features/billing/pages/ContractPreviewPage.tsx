@@ -6,7 +6,8 @@ import {
   ShieldCheck,
   AlertCircle,
 } from 'lucide-react';
-import { Button } from '@/shared/ui';
+import { Button, toast } from '@/shared/ui';
+import { documentError } from '@/shared/utils/documentBlob';
 import { billingService } from '../services/billing.service';
 import { ContractPreviewModal } from '../components/ContractPreviewModal';
 
@@ -17,6 +18,12 @@ export const ContractPreviewPage: React.FC = () => {
   const [contract, setContract] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const downloadPdf = () => {
+    if (!contractId || !contract) return;
+    void billingService.downloadContractPdf(contractId, contract.contractNumber)
+      .catch((err: unknown) => toast.error(documentError(err)));
+  };
 
   const fetchContract = async () => {
     if (!contractId) return;
@@ -54,7 +61,7 @@ export const ContractPreviewPage: React.FC = () => {
         </div>
         <h2 className="text-xl font-bold text-slate-900 mb-2">Contract Does Not Exist</h2>
         <p className="text-sm text-slate-600 mb-6">{error || 'Contract data not found.'}</p>
-        <Button onClick={() => navigate('/contracts')} className="bg-[#244A70] hover:bg-[#1B3856] text-white">
+        <Button onClick={() => navigate('/contracts')} className="bg-primary hover:bg-primary-hover text-white">
           Back to Contracts List
         </Button>
       </div>
@@ -85,7 +92,7 @@ export const ContractPreviewPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            onClick={() => billingService.downloadContractPdf(contractId!, contract.contractNumber)}
+            onClick={downloadPdf}
             className="text-xs px-3.5 py-2 border-slate-300 text-slate-700"
           >
             <Download className="w-3.5 h-3.5 shrink-0" />
@@ -93,7 +100,7 @@ export const ContractPreviewPage: React.FC = () => {
           </Button>
           <Button
             onClick={() => navigate(`/contracts/${contractId}`)}
-            className="text-xs px-3.5 py-2 bg-[#244A70] hover:bg-[#1B3856] text-white font-bold"
+            className="text-xs px-3.5 py-2 bg-primary hover:bg-primary-hover text-white font-bold"
           >
             <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
             Sign / Pay Contract
@@ -107,7 +114,7 @@ export const ContractPreviewPage: React.FC = () => {
         onClose={() => navigate(`/contracts/${contractId}`)}
         contract={contract}
         onSignClick={() => navigate(`/contracts/${contractId}`)}
-        onDownloadPdf={() => billingService.downloadContractPdf(contractId!, contract.contractNumber)}
+        onDownloadPdf={downloadPdf}
       />
     </div>
   );

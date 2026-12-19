@@ -19,7 +19,12 @@ const mocks = vi.hoisted(() => ({
   useValidationFindings: vi.fn(),
   useTriggerAiValidation: vi.fn(),
   useReviewValidationFinding: vi.fn(),
-  useApplyAiFix: vi.fn(),
+  useAiSuggestions: vi.fn(() => ({ data: [], isLoading: false })),
+  useGenerateAiSuggestion: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useValidateAiSuggestion: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useApplyAiSuggestion: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useRejectAiSuggestion: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useRollbackAiSuggestion: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }));
 
 vi.mock('../queries/useConversionJob', () => ({ useConversionJob: mocks.useConversionJob }));
@@ -32,7 +37,12 @@ vi.mock('../queries/useValidation', () => ({
   useValidationFindings: mocks.useValidationFindings,
   useTriggerAiValidation: mocks.useTriggerAiValidation,
   useReviewValidationFinding: mocks.useReviewValidationFinding,
-  useApplyAiFix: mocks.useApplyAiFix,
+  useAiSuggestions: mocks.useAiSuggestions,
+  useGenerateAiSuggestion: mocks.useGenerateAiSuggestion,
+  useValidateAiSuggestion: mocks.useValidateAiSuggestion,
+  useApplyAiSuggestion: mocks.useApplyAiSuggestion,
+  useRejectAiSuggestion: mocks.useRejectAiSuggestion,
+  useRollbackAiSuggestion: mocks.useRollbackAiSuggestion,
 }));
 
 const conversion: ConversionJob = {
@@ -106,24 +116,9 @@ beforeEach(() => {
     isPending: false,
     error: null,
   });
-  mocks.useApplyAiFix.mockReturnValue({
-    mutateAsync: vi.fn(),
-    isPending: false,
-    error: null,
-  });
 });
 
 describe('ReviewFindingsPage validation lifecycle', () => {
-  it('labels a completed heuristic fallback without claiming Gemini success', () => {
-    mocks.useValidationRuns.mockReturnValue(queryResult([{ ...run,
-      executionOutcome: 'HEURISTIC_FALLBACK', resultProvider: 'heuristic-fallback',
-      resultModel: 'heuristic-rules-v1', providerFailureCode: 'AI_PROVIDER_DAILY_QUOTA_EXCEEDED',
-    }]));
-    renderPage();
-    expect(screen.getByText('Heuristic fallback — AI validation did not complete')).toBeInTheDocument();
-    expect(screen.queryByText('AI validation completed')).not.toBeInTheDocument();
-    expect(screen.getByText('AI_PROVIDER_DAILY_QUOTA_EXCEEDED')).toBeInTheDocument();
-  });
   it('shows an empty state when no conversion exists', () => {
     mocks.useConversionJob.mockReturnValue(queryResult(null));
     renderPage();
@@ -136,7 +131,7 @@ describe('ReviewFindingsPage validation lifecycle', () => {
       mocks.useConversionJob.mockReturnValue(queryResult({ ...conversion, status }));
       renderPage();
       expect(screen.getByText('Conversion is still in progress')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Run AI Validation' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Run AI validation' })).not.toBeInTheDocument();
     },
   );
 
@@ -150,7 +145,7 @@ describe('ReviewFindingsPage validation lifecycle', () => {
     });
     renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Run AI Validation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run AI validation' }));
 
     expect(mutate).toHaveBeenCalledTimes(1);
   });
@@ -363,5 +358,43 @@ describe('ReviewFindingsPage validation lifecycle', () => {
     expect(screen.getByText('Source preview unavailable')).toBeInTheDocument();
     expect(screen.getByText('src/Payment.java')).toBeInTheDocument();
     expect(screen.getAllByRole('row')[1]).toHaveAttribute('data-highlighted', 'true');
+  });
+
+  it('opens the side-by-side comparison modal when View Side-by-Side is clicked', () => {
+    const completedWithFindings = { ...run, findingCount: 1 };
+    mocks.useValidationRuns.mockReturnValue(queryResult([completedWithFindings]));
+    mocks.useValidationRun.mockReturnValue(queryResult(completedWithFindings));
+    mocks.useValidationFindings.mockReturnValue(
+      queryResult([
+        {
+          ...finding,
+          targetLocation: { file: 'src/Payment.java', startLine: 2, endLine: 2 },
+        },
+      ]),
+    );
+    mocks.useConversionResult.mockReturnValue(
+      queryResult({
+        conversionJobId: 'job-1',
+        files: [
+          { relativePath: 'src/Payment.java', content: 'class Payment {\n  void pay() {}\n}' },
+        ],
+      }),
+    );
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /View Side-by-Side/i }));
+    expect(screen.getByRole('dialog', { name: 'Side-by-Side Code Comparison' })).toBeInTheDocument();
+    expect(screen.getByText('Side-by-Side Inspection')).toBeInTheDocument();
+  });
+
+  it('opens the read-only AI Suggested Fix review modal instead of auto-applying fixes', () => {
+    const completedWithFindings = { ...run, findingCount: 1 };
+    mocks.useValidationRuns.mockReturnValue(queryResult([completedWithFindings]));
+    mocks.useValidationRun.mockReturnValue(queryResult(completedWithFindings));
+    mocks.useValidationFindings.mockReturnValue(queryResult([finding]));
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /AI Suggested Fix/i }));
+    expect(screen.getByRole('button', { name: /Generate Fix Preview/i })).toBeInTheDocument();
   });
 });

@@ -93,18 +93,11 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
       >
         {/* Header */}
         <div className="flex items-start justify-between border-b border-[#E5EAF0] pb-4">
-          <div className="space-y-1">
-            <h2 className="text-xl font-bold text-[#091E42] tracking-tight flex items-center space-x-2">
-              <span>Create New Project</span>
-            </h2>
-            <p className="text-xs text-[#6B778C]">
-              Set up a modernization project workspace for BMS maps and COBOL applications.
-            </p>
-          </div>
+          <h2 className="text-xl font-bold text-[#091E42] tracking-tight">Create project</h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#6B778C] hover:text-[#091E42] hover:bg-[#F7F9FC] transition-colors"
+            className="p-1.5 rounded-lg text-[#6B778C] hover:text-link-hover hover:bg-[#F7F9FC] transition-colors"
             title="Close modal"
           >
             <X className="w-5 h-5" />
@@ -118,7 +111,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
         )}
 
         {/* Form Content */}
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form noValidate onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="PROJECT NAME"
             placeholder="e.g. Core Banking Modernization"
@@ -137,7 +130,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 className={`p-3 rounded-xl border cursor-pointer transition-all ${
                   conversionType === 'BMS_DSPF_TO_REACT' || conversionType === 'BMS_DSPF_TO_FRONTEND'
                     ? 'bg-[#F0F4F8] border-[#244A70] ring-2 ring-[#244A70]/20'
-                    : 'bg-white border-[#D9E2EC] hover:border-[#244A70]/40'
+                    : 'bg-white border-[#D9E2EC] hover:border-brand-accent/40'
                 }`}
               >
                 <div className="flex items-start justify-between">
@@ -152,7 +145,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                     name="conversionType"
                     checked={conversionType === 'BMS_DSPF_TO_REACT' || conversionType === 'BMS_DSPF_TO_FRONTEND'}
                     onChange={() => setConversionType('BMS_DSPF_TO_FRONTEND')}
-                    className="mt-0.5 text-[#244A70] focus:ring-[#244A70]"
+                    className="mt-0.5 text-[#244A70] focus:ring-focus"
                   />
                 </div>
               </div>
@@ -162,14 +155,14 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 className={`p-3 rounded-xl border cursor-pointer transition-all ${
                   conversionType === 'COBOL_TO_JAVA'
                     ? 'bg-[#F0F4F8] border-[#244A70] ring-2 ring-[#244A70]/20'
-                    : 'bg-white border-[#D9E2EC] hover:border-[#244A70]/40'
+                    : 'bg-white border-[#D9E2EC] hover:border-brand-accent/40'
                 }`}
               >
                 <div className="flex items-start justify-between">
                   <div>
                     <h3 className="text-xs font-bold text-[#091E42]">COBOL &rarr; Java</h3>
                     <p className="text-[11px] text-[#6B778C] mt-0.5">
-                      COBOL programs to Java 21 + Spring Boot.
+                      COBOL programs to Java + Spring Boot.
                     </p>
                   </div>
                   <input
@@ -177,7 +170,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                     name="conversionType"
                     checked={conversionType === 'COBOL_TO_JAVA'}
                     onChange={() => setConversionType('COBOL_TO_JAVA')}
-                    className="mt-0.5 text-[#244A70] focus:ring-[#244A70]"
+                    className="mt-0.5 text-[#244A70] focus:ring-focus"
                   />
                 </div>
               </div>
@@ -193,7 +186,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
               placeholder="Briefly describe the scope of this modernization effort..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full bg-[#F7F9FC] border border-[#D9E2EC] text-[#091E42] rounded-xl p-3 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#244A70]/20 focus:border-[#244A70] transition-all placeholder:text-[#6B778C]"
+              className="w-full bg-[#F7F9FC] border border-[#D9E2EC] text-[#091E42] rounded-xl p-3 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-focus/20 focus:border-focus transition-all placeholder:text-[#6B778C]"
             />
           </div>
 
@@ -210,7 +203,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
             <Button
               type="submit"
               isLoading={loading}
-              className="bg-[#244A70] hover:bg-[#1B3856] text-white text-xs px-5 py-2 font-bold shadow-xs space-x-1.5"
+              className="bg-primary hover:bg-primary-hover text-white text-xs px-5 py-2 font-bold shadow-xs space-x-1.5"
             >
               <Plus className="w-4 h-4" />
               <span>Create Project</span>

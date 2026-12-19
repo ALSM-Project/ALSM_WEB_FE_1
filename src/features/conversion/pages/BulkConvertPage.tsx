@@ -10,6 +10,7 @@ import { ROUTES } from '@/shared/constants/routes';
 import { Button } from '@/shared/ui/Button';
 import { StatusBadge } from '@/shared/ui/Badge';
 import { conversionTargetFor } from '../utils/conversionTarget';
+import { saveCobolStage } from '@/features/screens/utils/cobolStage';
 
 export const BulkConvertPage: React.FC = () => {
   const { projectId = 'proj-acme' } = useParams();
@@ -69,10 +70,18 @@ export const BulkConvertPage: React.FC = () => {
   const handleStartConversion = () => {
     bulkConvert.mutate(selectedIds, {
       // The list page follows the files sent here (Ready -> Processing -> Completed) on its own.
-      onSuccess: () =>
+      onSuccess: () => {
+        if (isCobol) {
+          saveCobolStage(projectId, 'CONVERT');
+          navigate(`${ROUTES.PROJECTS.SCREENS(projectId)}?stage=convert`, {
+            state: { startPolling: true, screenIds: selectedIds },
+          });
+          return;
+        }
         navigate(ROUTES.PROJECTS.SCREENS(projectId), {
           state: { startPolling: true, screenIds: selectedIds },
-        }),
+        });
+      },
     });
   };
 
@@ -82,11 +91,6 @@ export const BulkConvertPage: React.FC = () => {
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
           {isCobol ? 'Bulk Convert Programs' : 'Bulk Convert Screens'}
         </h1>
-        <p className="text-slate-500 text-sm mt-1">
-          {isCobol
-            ? 'Compile and modernize multiple COBOL programs into Java Spring Boot components simultaneously.'
-            : 'Convert multiple legacy screens to modern frameworks simultaneously.'}
-        </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -179,7 +183,7 @@ export const BulkConvertPage: React.FC = () => {
                     name="schedule"
                     checked={scheduleMode === 'immediately'}
                     onChange={() => setScheduleMode('immediately')}
-                    className="text-[#0652CC] focus:ring-[#0652CC]"
+                    className="text-[#0652CC] focus:ring-focus"
                   />
                   <span className="text-[#091E42] font-semibold">Start immediately</span>
                 </label>
@@ -189,7 +193,7 @@ export const BulkConvertPage: React.FC = () => {
                     name="schedule"
                     checked={scheduleMode === 'later'}
                     onChange={() => setScheduleMode('later')}
-                    className="text-[#0652CC] focus:ring-[#0652CC]"
+                    className="text-[#0652CC] focus:ring-focus"
                   />
                   <span className="text-[#091E42] font-semibold">Schedule for later (Off-peak)</span>
                 </label>
@@ -213,7 +217,7 @@ export const BulkConvertPage: React.FC = () => {
                 onClick={handleStartConversion}
                 isLoading={bulkConvert.isPending}
                 disabled={selectedIds.length === 0 || screensLoading}
-                className="w-full py-2.5 space-x-2 font-bold bg-[#0652CC] hover:bg-[#0655FF] text-white shadow-xs"
+                className="w-full py-2.5 space-x-2 font-bold bg-primary hover:bg-[#0655FF] text-white shadow-xs"
               >
                 <Play className="w-4 h-4" />
                 <span>Start Conversion ({selectedIds.length})</span>

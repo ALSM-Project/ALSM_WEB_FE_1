@@ -1,15 +1,13 @@
 import { apiClient } from '@/services/api/apiClient';
-import { env } from '@/shared/constants/env';
+import { contractPdf, saveDocument } from '@/shared/utils/documentBlob';
 import {
   mockCurrentSubscription,
-  mockQRDetails,
   mockSubscriptionPlans,
   mockUsageStats,
 } from '@/mocks/billing.mock';
 import type {
   Invoice,
   PaymentStatusResponse,
-  QRDetails,
   QRPaymentOrder,
   LegacySubscription,
   Subscription,
@@ -23,8 +21,7 @@ import type {
 } from '../types/billing';
 
 /**
- * BillingService – calls real BE APIs with mock fallback for development.
- * Set `USE_MOCK = false` when the BE is fully running.
+ * Billing API client. Fixtures are available only to Vitest.
  */
 export class BillingService {
   // ─── Plans ───────────────────────────────────────────────
@@ -33,29 +30,22 @@ export class BillingService {
     if (import.meta.env.VITEST) {
       return mockSubscriptionPlans;
     }
-    try {
-      const plans = await apiClient.get<SubscriptionPlan[]>('/billing/plans');
-      if (plans && Array.isArray(plans) && plans.length > 0) {
-        return plans;
-      }
-      return mockSubscriptionPlans;
-    } catch (err) {
-      console.warn('[BillingService] API GET /billing/plans failed, using fallback mock data:', err);
-      return mockSubscriptionPlans;
-    }
+    const plans = await apiClient.get<SubscriptionPlan[]>('/billing/plans');
+    return Array.isArray(plans) ? plans : [];
   }
 
 
   // ─── Subscription ────────────────────────────────────────
 
   async getCurrentSubscription(): Promise<Subscription | LegacySubscription | null> {
+    if (import.meta.env.VITEST) {
+      return mockCurrentSubscription;
+    }
     try {
       const sub = await apiClient.get<Subscription | null>('/billing/subscription');
-      if (sub) return sub;
-      return mockCurrentSubscription;
-    } catch (err) {
-      console.warn('[BillingService] API GET /billing/subscription failed, using fallback mock data:', err);
-      return mockCurrentSubscription;
+      return sub || null;
+    } catch {
+      return null;
     }
   }
 
@@ -78,14 +68,8 @@ export class BillingService {
   }
 
   async upgradePlan(targetPlanTier: string): Promise<boolean> {
-    try {
-      await apiClient.put('/billing/subscription/upgrade', { targetPlanTier });
-      return true;
-    } catch (err) {
-      console.warn('[BillingService] API PUT /billing/subscription/upgrade failed, fallback simulation:', err);
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      return true;
-    }
+    await apiClient.put('/billing/subscription/upgrade', { targetPlanTier });
+    return true;
   }
 
   async requestEnterpriseQuote(data: EnterpriseQuoteRequest): Promise<QuoteRequestResponse> {
@@ -103,14 +87,8 @@ export class BillingService {
   // ─── Cancel ──────────────────────────────────────────────
 
   async cancelSubscription(reason: string, feedback?: string): Promise<boolean> {
-    try {
-      await apiClient.post('/billing/subscription/cancel', { reason, feedback });
-      return true;
-    } catch (err) {
-      console.warn('[BillingService] API POST /billing/subscription/cancel failed, fallback simulation:', err);
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      return true;
-    }
+    await apiClient.post('/billing/subscription/cancel', { reason, feedback });
+    return true;
   }
 
   // ─── Invoices (View Invoices Workflow) ────────────────────
@@ -160,15 +138,15 @@ export class BillingService {
           paidAt: inv.paidAt || null,
           organizationName: inv.organizationName,
           customerEmail: inv.customerEmail,
-          subtotal: inv.subtotal || inv.subtotalVnd || (amount * 0.9),
-          tax: inv.tax || inv.taxAmountVnd || (amount * 0.1),
+          subtotal: inv.subtotalVnd ?? inv.subtotal,
+          tax: inv.taxAmountVnd ?? inv.tax,
           items,
           downloadUrl: inv.downloadUrl || `/api/v1/billing/invoices/${inv.id || inv._id}/receipt.pdf`,
         };
       });
     } catch (err) {
       console.error('[BillingService] API GET /billing/invoices failed:', err);
-      return [];
+      throw err;
     }
   }
 
@@ -207,23 +185,15 @@ export class BillingService {
       paidAt: inv.paidAt || null,
       organizationName: inv.organizationName,
       customerEmail: inv.customerEmail,
-      subtotal: inv.subtotal || inv.subtotalVnd || (amount * 0.9),
-      tax: inv.tax || inv.taxAmountVnd || (amount * 0.1),
+      subtotal: inv.subtotalVnd ?? inv.subtotal,
+      tax: inv.taxAmountVnd ?? inv.tax,
       items,
       downloadUrl: inv.downloadUrl || `/api/v1/billing/invoices/${inv.id || inv._id}/receipt.pdf`,
     };
   }
 
   async downloadReceiptPdf(id: string): Promise<Blob> {
-    try {
-      const res = await apiClient.get<Blob>(`/billing/invoices/${id}/receipt.pdf`, {
-        responseType: 'blob',
-      });
-      return res instanceof Blob ? res : new Blob([res as any], { type: 'application/pdf' });
-    } catch (err) {
-      console.warn(`[BillingService] Failed to download receipt for ${id}:`, err);
-      return new Blob([`%PDF-1.4 simulated receipt for invoice ${id}`], { type: 'application/pdf' });
-    }
+    return contractPdf(apiClient.get<Blob>(`/billing/invoices/${encodeURIComponent(id)}/receipt.pdf`, { responseType: 'blob' }));
   }
 
   // ─── Enterprise Contract & E-Sign & Web 3 Activation ─────
@@ -232,22 +202,23 @@ export class BillingService {
     tab?: string;
     search?: string;
     serviceMode?: string;
-    page?: number;
+    cursor?: string;
     limit?: number;
   }): Promise<{
     items: any[];
     pagination?: {
-      total: number;
-      totalPages: number;
-      page: number;
-      limit: number;
+      nextCursor: string | null;
+      previousCursor: string | null;
+      hasNextPage: boolean;
+      hasPreviousPage: boolean;
+      limit?: number;
     };
   }> {
     const searchParams = new URLSearchParams();
     if (params?.tab) searchParams.set('tab', params.tab);
     if (params?.search) searchParams.set('search', params.search);
     if (params?.serviceMode) searchParams.set('serviceMode', params.serviceMode);
-    if (params?.page) searchParams.set('page', params.page.toString());
+    if (params?.cursor) searchParams.set('cursor', params.cursor);
     if (params?.limit) searchParams.set('limit', params.limit.toString());
     const query = searchParams.toString();
     const endpoint = `/enterprise-contracts${query ? `?${query}` : ''}`;
@@ -258,6 +229,17 @@ export class BillingService {
     return apiClient.get(`/enterprise-contracts/${contractIdOrNumber}`);
   }
 
+  async requestCustomerSigningOtp(contractId: string): Promise<{
+    sent: boolean;
+    channel: 'SMS' | 'EMAIL';
+    maskedTarget: string;
+    registeredPhone?: string;
+    retryAfterSeconds: number;
+    expiresInSeconds: number;
+  }> {
+    return apiClient.post(`/enterprise-contracts/${encodeURIComponent(contractId)}/customer-sign/request-otp`);
+  }
+
   async signCustomerContract(
     contractId: string,
     data: {
@@ -266,6 +248,7 @@ export class BillingService {
       signerEmail: string;
       authMethod?: string;
       signatureImageUrl?: string;
+      otpCode?: string;
     },
   ): Promise<any> {
     return apiClient.post(`/enterprise-contracts/${contractId}/customer-sign`, data);
@@ -282,10 +265,6 @@ export class BillingService {
     return apiClient.post(`/enterprise-contracts/${contractId}/submit-payment`, data || {});
   }
 
-  async confirmContractPayment(contractId: string, data?: { note?: string }): Promise<any> {
-    return apiClient.post(`/enterprise-contracts/${contractId}/confirm-payment`, data || {});
-  }
-
   async generateContractFromPackage(data: {
     serviceMode: 'SELF_SERVICE' | 'WE_CONVERT_FOR_YOU' | 'HYBRID';
     packageTier: 'STARTER' | 'GROWTH' | 'ENTERPRISE' | 'CUSTOM';
@@ -300,43 +279,17 @@ export class BillingService {
     return apiClient.post('/enterprise-contracts/generate-from-package', data);
   }
 
-  async simulateContractPayment(contractId: string): Promise<any> {
-    return apiClient.post(`/enterprise-contracts/${contractId}/simulate-payment`, {});
-  }
-
   async downloadContractPdf(contractId: string, contractNumber: string): Promise<void> {
-    const apiBase = env.apiBaseUrl.replace(/\/+$/, '');
-    const url = `${apiBase}/api/v1/enterprise-contracts/${contractId}/pdf?download=true`;
-
-    try {
-      const token = localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
-      const response = await fetch(url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!response.ok) throw new Error('Download failed');
-      const blob = await response.blob();
-      const downloadUrl = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = downloadUrl;
-      a.download = `ALSM-Contract-${contractNumber}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(downloadUrl);
-      document.body.removeChild(a);
-    } catch {
-      window.open(url, '_blank');
-    }
+    const blob = await contractPdf(apiClient.get<Blob>(`/enterprise-contracts/${encodeURIComponent(contractId)}/pdf?download=true`, {
+      responseType: 'blob',
+    }));
+    saveDocument(blob, `ALSM-Contract-${contractNumber}.pdf`);
   }
 
-  async getContractPreviewHtml(contractId: string): Promise<string> {
-    const apiBase = env.apiBaseUrl.replace(/\/+$/, '');
-    const url = `${apiBase}/api/v1/enterprise-contracts/${contractId}/pdf?format=html`;
-    const token = localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
-    const response = await fetch(url, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+  async getContractPreviewBlob(contractId: string): Promise<Blob> {
+    return apiClient.get<Blob>(`/enterprise-contracts/${encodeURIComponent(contractId)}/pdf?format=html`, {
+      responseType: 'blob',
     });
-    if (!response.ok) throw new Error('Failed to load contract preview HTML');
-    return response.text();
   }
 
   // ─── Payment (QR) ────────────────────────────────────────
@@ -349,22 +302,13 @@ export class BillingService {
     return apiClient.get<PaymentStatusResponse>(`/billing/payment/${paymentId}/status`);
   }
 
-  /** @deprecated Use createPaymentOrder for real API calls */
-  async getQRDetails(): Promise<QRDetails> {
-    return mockQRDetails;
-  }
-
   // ─── Usage ───────────────────────────────────────────────
 
   async getUsageStats(): Promise<UsageStatistics> {
-    try {
-      const stats = await apiClient.get<UsageStatistics>('/billing/usage');
-      if (stats) return stats;
-      return mockUsageStats as unknown as UsageStatistics;
-    } catch (err) {
-      console.warn('[BillingService] API GET /billing/usage failed, using fallback mock data:', err);
+    if (import.meta.env.VITEST) {
       return mockUsageStats as unknown as UsageStatistics;
     }
+    return apiClient.get<UsageStatistics>('/billing/usage');
   }
 }
 

@@ -24,6 +24,7 @@ import { QualityScoreSelector } from '../components/QualityScoreSelector';
 import { useConversionJob } from '../queries/useConversionJob';
 import { useConversionResult } from '../queries/useConversionResult';
 import { useConversionQualityReview, useSubmitQualityReview } from '../queries/useQualityReview';
+import { JOB_STATUS_LABELS } from '../utils/jobStatusLabels';
 import {
   ConversionQualityReviewStatus,
   type HumanQualityReviewTargetStatus,
@@ -167,22 +168,27 @@ export const InitialQualityReviewPage: React.FC = () => {
 
   // State: Job Not Completed
   if (job.status !== 'COMPLETED') {
+    const needsDiagnostics = job.status === 'FAILED' || job.status === 'DEAD';
     return (
       <div className="w-full space-y-6 min-w-0">
         <ModernizationWorkflow currentStep="convert" completedSteps={['upload']} />
-        <div className="bg-white border border-slate-200 rounded-xl p-12 text-center flex flex-col items-center justify-center space-y-4 shadow-sm">
+        <div className="bg-white border border-slate-200 rounded-xl p-8 text-center flex flex-col items-center justify-center space-y-3 shadow-sm">
           <Clock3 className="w-10 h-10 text-amber-500" />
-          <h2 className="text-base font-bold text-slate-900">Conversion In Progress or Not Complete</h2>
+          <h2 className="text-base font-bold text-slate-900">Review unavailable</h2>
           <p className="text-sm text-slate-500 max-w-md">
-            The conversion job is currently <span className="font-semibold">{job.status}</span>. Initial quality review is available once the conversion completes successfully.
+            <strong>{JOB_STATUS_LABELS[job.status]}</strong> · {needsDiagnostics ? 'Check the conversion error.' : job.status === 'CANCELLED' ? 'Run the conversion again.' : 'Review opens after conversion.'}
           </p>
           <div className="flex gap-3 pt-2">
             <Button variant="outline" onClick={() => refetchJob()} className="space-x-1.5">
               <RefreshCw className="w-4 h-4" />
-              <span>Refresh Status</span>
+              <span>Refresh status</span>
             </Button>
-            <Button onClick={() => navigate(ROUTES.PROJECTS.RESULT(projectId, screenId))}>
-              View Job Status
+            <Button onClick={() => navigate(needsDiagnostics
+              ? ROUTES.PROJECTS.DIAGNOSTICS(projectId)
+              : job.status === 'CANCELLED'
+                ? ROUTES.PROJECTS.CONVERT(projectId, screenId)
+                : ROUTES.PROJECTS.RESULT(projectId, screenId))}>
+              {needsDiagnostics ? 'View diagnostics' : job.status === 'CANCELLED' ? 'Open conversion' : 'View conversion'}
             </Button>
           </div>
         </div>
@@ -282,7 +288,7 @@ export const InitialQualityReviewPage: React.FC = () => {
           <Button
             size="sm"
             onClick={() => navigate(ROUTES.PROJECTS.REVIEW(projectId, screenId))}
-            className="space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs"
+            className="space-x-1.5 bg-primary hover:bg-primary-hover active:bg-primary-active text-white font-semibold text-xs"
           >
             <span>Proceed to AI Validation &rarr;</span>
           </Button>
@@ -290,16 +296,16 @@ export const InitialQualityReviewPage: React.FC = () => {
       )}
 
       {/* Main 2-Column Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Review Form & Metrics (7 cols) */}
-        <div className="lg:col-span-6 space-y-6">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start min-w-0">
+        {/* Left Column: Review Form & Metrics (6 cols) */}
+        <div className="xl:col-span-6 space-y-6 min-w-0">
           {/* Conversion Summary Card */}
           <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
             <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#0652CC]" />
               Conversion Artifacts Summary
             </h2>
-            <div className="grid grid-cols-3 gap-4 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
               <div className="bg-slate-50 border border-slate-100 rounded-lg p-3 text-center">
                 <p className="text-xs text-slate-500 font-medium">Generated Files</p>
                 <p className="text-lg font-bold text-slate-800 mt-0.5">{fileSummary.fileCount}</p>
@@ -360,7 +366,7 @@ export const InitialQualityReviewPage: React.FC = () => {
                 }}
                 disabled={submitMutation.isPending}
                 placeholder="Add comments on structure, missing fields, or reasons for rework..."
-                className="w-full text-xs font-mono p-3 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0652CC] focus:border-transparent transition-all disabled:bg-slate-50 disabled:text-slate-400"
+                className="w-full text-xs font-mono p-3 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-focus focus:border-transparent transition-all disabled:bg-slate-50 disabled:text-slate-400"
               />
             </div>
 
@@ -371,7 +377,7 @@ export const InitialQualityReviewPage: React.FC = () => {
                 onClick={() => handleDecision(ConversionQualityReviewStatus.ACCEPTED)}
                 isLoading={submitMutation.isPending && submitMutation.variables?.status === ConversionQualityReviewStatus.ACCEPTED}
                 disabled={submitMutation.isPending}
-                className="flex-1 space-x-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="flex-1 space-x-1.5 text-xs font-bold bg-primary hover:bg-primary-hover active:bg-primary-active text-white"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Accept Quality</span>
@@ -415,7 +421,7 @@ export const InitialQualityReviewPage: React.FC = () => {
         </div>
 
         {/* Right Column: Code Preview (6 cols) */}
-        <div className="lg:col-span-6 space-y-3">
+        <div className="xl:col-span-6 space-y-3 min-w-0">
           <div className="flex justify-between items-center text-xs font-semibold text-slate-700">
             <span className="flex items-center space-x-1.5">
               <FileCode className="w-4 h-4 text-[#0652CC]" />
@@ -434,7 +440,7 @@ export const InitialQualityReviewPage: React.FC = () => {
                   onClick={() => setSelectedFileIndex(index)}
                   className={`text-xs font-mono px-2.5 py-1 rounded-lg border transition-colors ${
                     index === selectedFileIndex
-                      ? 'bg-blue-50 border-[#0652CC] text-[#0652CC] font-semibold'
+                      ? 'bg-blue-50 border-[#0652CC] text-link font-semibold'
                       : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
                 >
@@ -475,7 +481,7 @@ export const InitialQualityReviewPage: React.FC = () => {
 
         <Button
           onClick={() => navigate('/billing/upgrade')}
-          className="whitespace-nowrap px-4 py-2 bg-[#244A70] hover:bg-[#1B3856] text-white font-bold text-xs rounded-xl shadow-xs inline-flex items-center gap-1.5 shrink-0"
+          className="whitespace-nowrap px-4 py-2 bg-primary hover:bg-primary-hover text-white font-bold text-xs rounded-xl shadow-xs inline-flex items-center gap-1.5 shrink-0"
         >
           <span>Upgrade to Web 3</span>
           <ArrowRight className="w-3.5 h-3.5" />
@@ -504,7 +510,7 @@ export const InitialQualityReviewPage: React.FC = () => {
 
           <Button
             onClick={() => navigate(ROUTES.PROJECTS.REVIEW(projectId, screenId))}
-            className="space-x-1.5 text-xs font-bold bg-[#244A70] hover:bg-[#1B3856] text-white"
+            className="space-x-1.5 text-xs font-bold bg-primary hover:bg-primary-hover text-white"
           >
             <span>Continue to AI Validation</span>
             <ArrowRight className="w-4 h-4" />

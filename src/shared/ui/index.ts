@@ -1,5 +1,6 @@
 export * from './Button';
 export * from './Input';
+export * from './NumericInput';
 export * from './Badge';
 export * from './Modal';
 export * from './ProgressBar';
@@ -11,3 +12,9 @@ export * from './Toggle';
 export * from './Tooltip';
 export * from './ModernizationWorkflow';
 export * from './Toast';
+export * from './ConfirmationDialog';
+export * from './FormFeedback';
+export * from './error';
+export * from './WorkspaceHeader';
+export * from './DataTable';
+export * from './TableActions';
