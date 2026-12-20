@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Download, FileText, RefreshCw, ShieldCheck, Smartphone } from 'lucide-react';
 import { customerContractsService, type CustomerContractDetail, type CustomerContractListItem } from '../services/customerContracts.service';
 import { PhoneVerificationModal } from '../components/PhoneVerificationModal';
+import { Pagination } from '@/shared/ui/Pagination';
 
 const formatVnd = (value: number) => new Intl.NumberFormat('vi-VN', {
   style: 'currency', currency: 'VND', maximumFractionDigits: 0,
@@ -21,6 +22,8 @@ export const CustomerContractsPage: React.FC = () => {
   const [decisionReason, setDecisionReason] = useState('');
   const [phoneModalOpen, setPhoneModalOpen] = useState(false);
   const [error, setError] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const loadContracts = useCallback(async () => {
     setLoading(true);
@@ -264,7 +267,9 @@ export const CustomerContractsPage: React.FC = () => {
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(17rem,0.7fr)_minmax(0,1.4fr)]">
           <nav aria-label="Your contracts" className="space-y-2">
-            {contracts.map((item) => (
+            {contracts
+              .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+              .map((item) => (
               <button key={item.contract.id} type="button" onClick={() => void openContract(item.contract.id)} aria-current={selected?.contract.id === item.contract.id ? 'true' : undefined} className={`w-full rounded-xl border p-4 text-left transition ${selected?.contract.id === item.contract.id ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white hover:border-blue-300'}`}>
                 <span className="flex items-start justify-between gap-3">
                   <span><span className="block font-semibold text-slate-900">{item.version.title}</span><span className="mt-1 block font-mono text-xs text-slate-500">{item.contract.contractNumber}</span></span>
@@ -273,6 +278,18 @@ export const CustomerContractsPage: React.FC = () => {
                 <span className="mt-3 block text-xs text-slate-600">{item.contract.lifecycleStatus.replace(/_/g, ' ')}</span>
               </button>
             ))}
+            <Pagination
+              page={Math.min(currentPage, Math.max(1, Math.ceil(contracts.length / pageSize)))}
+              pageSize={pageSize}
+              total={contracts.length}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={(next) => {
+                setPageSize(next);
+                setCurrentPage(1);
+              }}
+              itemLabel="contracts"
+              className="rounded-xl border border-slate-200"
+            />
           </nav>
 
           {detailLoading ? <p role="status" className="rounded-xl border bg-white p-8 text-sm text-slate-600">Opening contract…</p> : selected ? (
