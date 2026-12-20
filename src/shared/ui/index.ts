@@ -18,3 +18,4 @@ export * from './error';
 export * from './WorkspaceHeader';
 export * from './DataTable';
 export * from './TableActions';
+export * from './Pagination';
