@@ -1,3 +1,4 @@
+import { NativeSelect } from '@/shared/ui/NativeSelect';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   CheckCircle2,
@@ -204,6 +205,7 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
 
     let cancelled = false;
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       if (polling.current) return;
       polling.current = true;
       void settleValidationRequests(
@@ -485,7 +487,7 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {completedEntries.length > 1 && (
-              <select
+              <NativeSelect
                 aria-label="Select program scope for AI validation"
                 value={selectedScope}
                 disabled={isAiRunning}
@@ -498,7 +500,7 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
                     {entry.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             )}
 
             <Button

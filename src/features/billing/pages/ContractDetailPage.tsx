@@ -38,11 +38,18 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
   const navigate = useNavigate();
 
   const [contract, setContract] = useState<any | null>(null);
+  const [hasLoadedMedia, setHasLoadedMedia] = useState(initialShowPreview);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showPreviewModal, setShowPreviewModal] = useState<boolean>(initialShowPreview);
+  const openPreviewModal = () => {
+    setShowPreviewModal(true);
+    if (!hasLoadedMedia) {
+      void fetchContract(true, true);
+    }
+  };
 
   // Signing form state
   const [signerName, setSignerName] = useState('');
@@ -117,14 +124,17 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
     setHasDrawn(false);
   };
 
-  const fetchContract = async (silent = false) => {
+  const fetchContract = async (silent = false, includeMedia = initialShowPreview) => {
     if (!contractId) return;
     try {
       if (!silent) setLoading(true);
       else setRefreshing(true);
       setError(null);
-      const data = await billingService.getContractDetail(contractId);
+      const data = await billingService.getContractDetail(contractId, { includeMedia });
       setContract(data);
+      if (includeMedia) {
+        setHasLoadedMedia(true);
+      }
       if (data.customer?.representativeName && !signerName) {
         const rep = data.customer.representativeName;
         if (rep && !/^[a-z0-9_]{3,20}$/i.test(rep.trim())) {
@@ -543,7 +553,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2.5">
           <Button
-            onClick={() => setShowPreviewModal(true)}
+            onClick={openPreviewModal}
             className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-primary hover:bg-primary-hover rounded-xl shadow-xs transition"
           >
             <Eye className="w-4 h-4" />
@@ -652,7 +662,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              onClick={() => setShowPreviewModal(true)}
+              onClick={openPreviewModal}
               className="border-amber-300 text-amber-900 hover:bg-amber-100 text-xs font-bold"
             >
               <Eye className="w-3.5 h-3.5 shrink-0" />
@@ -674,7 +684,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
             </div>
           </div>
           <Button
-            onClick={() => setShowPreviewModal(true)}
+            onClick={openPreviewModal}
             className="bg-primary hover:bg-primary-hover text-white font-bold text-xs whitespace-nowrap"
           >
             <Eye className="w-3.5 h-3.5 shrink-0" />
@@ -835,7 +845,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setShowPreviewModal(true)}
+                onClick={openPreviewModal}
                 className="text-xs text-link border-blue-200 hover:bg-blue-50"
               >
                 <Eye className="w-3.5 h-3.5 shrink-0" />
@@ -898,7 +908,7 @@ export const ContractDetailPage: React.FC<ContractDetailPageProps> = ({ initialS
                       Before signing, you can{' '}
                       <button
                         type="button"
-                        onClick={() => setShowPreviewModal(true)}
+                        onClick={openPreviewModal}
                         className="font-bold underline text-link hover:text-link-hover cursor-pointer"
                       >
                         click here to preview the full legal contract agreement

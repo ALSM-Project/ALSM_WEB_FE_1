@@ -1,3 +1,4 @@
+import { NativeSelect } from '@/shared/ui/NativeSelect';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -562,28 +563,30 @@ export const DataMigrationPage: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                 <label className="space-y-1">
                   <span className="font-semibold text-[#42526E]">Record format</span>
-                  <select
+                  <NativeSelect
                     value={formatMode}
                     onChange={(e) => setFormatMode(e.target.value as RecordFormatMode)}
-                    className="w-full rounded-lg border border-[#D9E2EC] px-2.5 py-2 bg-white"
+                    wrapperClassName="block w-full"
+                    className="rounded-lg border border-[#D9E2EC] px-2.5 py-2 bg-white"
                   >
                     {formatMode === 'AUTO' && <option value="AUTO">{recordFormatLabels.AUTO}</option>}
                     <option value="FIXED_WIDTH_LINE">{recordFormatLabels.FIXED_WIDTH_LINE}</option>
                     <option value="FIXED_WIDTH_CONTINUOUS">{recordFormatLabels.FIXED_WIDTH_CONTINUOUS}</option>
                     <option value="CSV">{recordFormatLabels.CSV}</option>
-                  </select>
+                  </NativeSelect>
                 </label>
 
                 <div className="space-y-1">
                   <label htmlFor="migration-copybook" className="font-semibold text-[#42526E]">Copybook</label>
-                  <select
+                  <NativeSelect
                     id="migration-copybook"
                     value={formatMode === 'CSV' || blockers.copybook ? '' : copybookId}
                     disabled={formatMode === 'CSV'}
                     aria-invalid={blockers.copybook}
                     aria-describedby={blockers.copybook ? 'migration-copybook-error' : undefined}
                     onChange={(e) => setCopybookId(e.target.value)}
-                    className="w-full rounded-lg border border-[#D9E2EC] px-2.5 py-2 bg-white disabled:bg-slate-100"
+                    wrapperClassName="block w-full"
+                    className="rounded-lg border border-[#D9E2EC] px-2.5 py-2 bg-white disabled:bg-slate-100"
                   >
                     <option value="" disabled>{formatMode === 'CSV' ? 'Uses CSV headers' : 'Select a copybook'}</option>
                     {overview?.copybooks.map((c) => (
@@ -591,7 +594,7 @@ export const DataMigrationPage: React.FC = () => {
                         {c.name} ({c.recordLength}B)
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                   {blockers.copybook && <div id="migration-copybook-error" className="text-rose-700">
                     {savedMapping?.copybookName && !overview?.copybooks.some(({ id }) => id === savedMapping.copybookId)
                       ? `Copybook ${savedMapping.copybookName} is missing.`
@@ -605,13 +608,14 @@ export const DataMigrationPage: React.FC = () => {
 
                 <div className="space-y-1">
                   <label htmlFor="migration-target-table" className="font-semibold text-[#42526E]">Target table</label>
-                  <select
+                  <NativeSelect
                     id="migration-target-table"
                     value={blockers.targetTable ? '' : targetTableName}
                     aria-invalid={blockers.targetTable}
                     aria-describedby={blockers.targetTable ? 'migration-target-error' : undefined}
                     onChange={(e) => setTargetTableName(e.target.value)}
-                    className="w-full rounded-lg border border-[#D9E2EC] px-2.5 py-2 bg-white"
+                    wrapperClassName="block w-full"
+                    className="rounded-lg border border-[#D9E2EC] px-2.5 py-2 bg-white"
                   >
                     <option value="" disabled>Select a target table</option>
                     {overview?.targetTables.map((t) => (
@@ -619,7 +623,7 @@ export const DataMigrationPage: React.FC = () => {
                         {t.tableName} (PK: {t.primaryKeyColumns.join(',')})
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                   {blockers.targetTable && <div id="migration-target-error" className="text-rose-700">
                     {savedMapping?.targetTableName ? `Table ${savedMapping.targetTableName} is missing. ` : ''}
                     {overview?.targetTables.length ? 'Select a target table.' : <>
@@ -631,13 +635,14 @@ export const DataMigrationPage: React.FC = () => {
 
                 <label className="space-y-1">
                   <span className="font-semibold text-[#42526E]">Duplicate policy</span>
-                  <select
+                  <NativeSelect
                     value={duplicatePolicy}
                     onChange={(e) => setDuplicatePolicy(e.target.value as DuplicatePolicy)}
-                    className="w-full rounded-lg border border-[#D9E2EC] px-2.5 py-2 bg-white"
+                    wrapperClassName="block w-full"
+                    className="rounded-lg border border-[#D9E2EC] px-2.5 py-2 bg-white"
                   >
                     {Object.entries(duplicatePolicyLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
+                  </NativeSelect>
                   {duplicatePolicy === 'UPSERT' && <span className="block text-slate-600">Keeps the last row for each key.</span>}
                 </label>
               </div>
@@ -773,13 +778,13 @@ export const DataMigrationPage: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-2.5 bg-[#F8FAFC] border border-[#E5EAF0] rounded-xl p-3">
               <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
                 Batch duplicate policy
-                <select
+                <NativeSelect
                 value={batchPolicy}
                 onChange={(e) => setBatchPolicy(e.target.value as DuplicatePolicy)}
                 className="h-8 rounded-lg border border-[#D9E2EC] px-2.5 text-xs bg-white text-[#091E42] font-semibold"
               >
                   {Object.entries(duplicatePolicyLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
+                </NativeSelect>
               </label>
               <div className="flex flex-wrap items-center gap-2">
               <Button type="button" size="sm" variant="outline"
