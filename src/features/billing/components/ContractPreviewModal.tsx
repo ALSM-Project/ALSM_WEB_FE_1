@@ -698,25 +698,81 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="contract-signing-otp" className="block font-semibold text-slate-700 mb-2 text-xs sm:text-sm">
+                  <label htmlFor="contract-signing-otp-0" className="block font-semibold text-slate-700 mb-2.5 text-xs sm:text-sm">
                     Nhập mã OTP 6 chữ số *
                   </label>
-                  <input
-                    id="contract-signing-otp"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    autoFocus
-                    value={otpCode}
-                    onChange={(e) => {
-                      setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  <div
+                    className="flex items-center justify-center gap-2 sm:gap-3"
+                    onPaste={(e) => {
+                      const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+                      if (!pasted) return;
+                      e.preventDefault();
+                      setOtpCode(pasted);
                       setOtpError('');
+                      const targetIndex = Math.min(pasted.length, 5);
+                      document.getElementById(`contract-signing-otp-${targetIndex}`)?.focus();
                     }}
-                    placeholder="000000"
-                    className="w-full px-4 py-3 border border-slate-300 rounded-xl text-center text-2xl font-mono font-bold tracking-[0.5em] text-slate-900 focus:outline-none focus:ring-2 focus:ring-focus"
-                  />
+                  >
+                    {[0, 1, 2, 3, 4, 5].map((idx) => {
+                      const digit = otpCode[idx] || '';
+                      return (
+                        <input
+                          key={idx}
+                          id={`contract-signing-otp-${idx}`}
+                          aria-label={idx === 0 ? 'Nhập mã OTP 6 chữ số' : `Chữ số OTP thứ ${idx + 1}`}
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                          maxLength={6}
+                          autoFocus={idx === 0}
+                          value={digit}
+                          onChange={(e) => {
+                            const raw = e.target.value.replace(/\D/g, '');
+                            setOtpError('');
+                            if (raw.length > 1) {
+                              const merged = (otpCode.slice(0, idx) + raw).replace(/\D/g, '').slice(0, 6);
+                              setOtpCode(merged);
+                              const nextIdx = Math.min(idx + raw.length, 5);
+                              document.getElementById(`contract-signing-otp-${nextIdx}`)?.focus();
+                              return;
+                            }
+                            const chars = otpCode.padEnd(6, ' ').split('');
+                            chars[idx] = raw || ' ';
+                            const nextCode = chars.join('').replace(/\s+/g, '').slice(0, 6);
+                            setOtpCode(nextCode);
+                            if (raw && idx < 5) {
+                              document.getElementById(`contract-signing-otp-${idx + 1}`)?.focus();
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Backspace') {
+                              if (!digit && idx > 0) {
+                                e.preventDefault();
+                                const chars = otpCode.split('');
+                                chars[idx - 1] = '';
+                                setOtpCode(chars.join(''));
+                                document.getElementById(`contract-signing-otp-${idx - 1}`)?.focus();
+                              }
+                            } else if (e.key === 'ArrowLeft' && idx > 0) {
+                              e.preventDefault();
+                              document.getElementById(`contract-signing-otp-${idx - 1}`)?.focus();
+                            } else if (e.key === 'ArrowRight' && idx < 5) {
+                              e.preventDefault();
+                              document.getElementById(`contract-signing-otp-${idx + 1}`)?.focus();
+                            }
+                          }}
+                          onFocus={(e) => e.currentTarget.select()}
+                          className={`w-11 h-12 sm:w-12 sm:h-14 border-2 rounded-xl text-center text-xl sm:text-2xl font-mono font-bold transition-all focus:outline-none ${
+                            digit
+                              ? 'border-blue-500 bg-blue-50/40 text-slate-900'
+                              : 'border-slate-300 bg-white text-slate-900'
+                          } focus:border-primary focus:ring-2 focus:ring-primary/20`}
+                        />
+                      );
+                    })}
+                  </div>
                   {otpError && (
-                    <p role="alert" className="mt-2 text-xs font-medium text-rose-600">{otpError}</p>
+                    <p role="alert" className="mt-2 text-xs font-medium text-rose-600 text-center">{otpError}</p>
                   )}
                 </div>
 

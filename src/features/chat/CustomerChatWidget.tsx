@@ -328,6 +328,8 @@ export const CustomerChatWidget: React.FC = () => {
     let ws: WebSocket | null = null;
     let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
     let isDisposed = false;
+    let retryCount = 0;
+    const MAX_RETRIES = 5;
 
     const connect = () => {
       if (isDisposed) return;
@@ -336,6 +338,7 @@ export const CustomerChatWidget: React.FC = () => {
         wsRef.current = ws;
 
         ws.onopen = () => {
+          retryCount = 0;
           setIsLiveConnected(true);
           ws?.send(
             JSON.stringify({
@@ -378,8 +381,10 @@ export const CustomerChatWidget: React.FC = () => {
         ws.onclose = () => {
           setIsLiveConnected(false);
           wsRef.current = null;
-          if (!isDisposed) {
-            reconnectTimeout = setTimeout(connect, 3000);
+          if (!isDisposed && retryCount < MAX_RETRIES) {
+            const delayMs = Math.min(3000 * Math.pow(2, retryCount), 30000);
+            retryCount += 1;
+            reconnectTimeout = setTimeout(connect, delayMs);
           }
         };
 

@@ -1,3 +1,4 @@
+import { NativeSelect } from '@/shared/ui/NativeSelect';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { apiClient } from '@/services/api/apiClient';
 
@@ -41,12 +42,13 @@ export function ContractBillingPanel({ contractId, after }: {
     try {
       const result = await apiClient.get<BillingOverview>(base);
       setOverview(result);
+      setError('');
     } catch {
       setError('Payment information is unavailable or you do not have access.');
     }
   }, [base]);
-  // Refresh quickly while a payment is due so a paid stage shows up within seconds.
-  const awaitingPayment = (overview?.currentlyDueVnd ?? 0) > 0;
+  // Refresh every 3s while a payment is due or activation is pending so a paid stage activates immediately.
+  const awaitingPayment = (overview?.currentlyDueVnd ?? 0) > 0 || (overview ? overview.accessStatus !== 'ACTIVE' && !overview.completedAt : false);
   useEffect(() => {
     void refresh();
     const interval = window.setInterval(() => { void refresh(); }, awaitingPayment ? 3_000 : 15_000);
@@ -115,15 +117,21 @@ export function ContractBillingPanel({ contractId, after }: {
         <td className="p-2">{stage.invoiceId && <button type="button" className={button} onClick={() => { void loadPayment(stage.invoiceId!); }}>{stage.balanceVnd > 0 ? 'Payment details' : 'View receipt'}</button>}</td>
       </tr>)}</tbody>
     </table></div>
-    {payment && <div className="space-y-2 rounded border border-slate-200 p-3 text-sm">
-      <p className="font-semibold">{payment.invoiceNumber} · {label(payment.status)}</p>
-      <p>Remaining balance {money(payment.remainingVnd)}</p>
-      {payment.payment?.status === 'READY' ? <>
-        <p>{payment.payment.bankName} · {payment.payment.accountNumber} · {payment.payment.accountName}</p>
-        <p>Transfer reference <strong className="font-mono">{payment.payment.referenceCode}</strong></p>
-        {payment.payment.qrDataUrl && <img src={payment.payment.qrDataUrl} alt="Bank transfer QR code" className="h-40 w-40" />}
-        <p>Payment is confirmed after bank reconciliation.</p>
-      </> : payment.remainingVnd > 0 && <p>Bank payment instructions are currently unavailable.</p>}
+    {payment && <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/50 p-4 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-semibold text-slate-900">{label(payment.status)}</p>
+        <p className="font-bold text-slate-900">{money(payment.remainingVnd)}</p>
+      </div>
+      {payment.payment?.status === 'READY' ? <div className="flex flex-col items-center space-y-2 pt-1">
+        {payment.payment.qrDataUrl && (
+          <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-2xs">
+            <img src={payment.payment.qrDataUrl} alt="Bank transfer QR code" className="h-44 w-44" />
+          </div>
+        )}
+        <p className="text-center text-xs text-slate-600">
+          Scan the QR code with your banking app. Payment is confirmed after bank reconciliation.
+        </p>
+      </div> : payment.remainingVnd > 0 && <p className="text-xs text-slate-600">Bank payment instructions are currently unavailable.</p>}
     </div>}
     <button className={button} type="button" onClick={() => { void loadHistory(); }}>Payment history</button>
     {history && (history.length ? <ul className="space-y-1 text-sm">{history.map(entry => <li key={entry._id}>
@@ -133,9 +141,9 @@ export function ContractBillingPanel({ contractId, after }: {
     {overview.milestones.length > 0 && <div className="space-y-2">
       <h4 className="font-semibold">Project milestones</h4>
       {(overview.canManage || overview.canApproveMilestone) && overview.projects.length > 0 && <label className="block text-sm">Project
-        <select className="ml-2 rounded border border-slate-300 p-1" value={selectedProject || overview.projects[0]._id} onChange={event => setSelectedProject(event.target.value)}>
+        <NativeSelect wrapperClassName="ml-2" className="rounded border border-slate-300 p-1" value={selectedProject || overview.projects[0]._id} onChange={event => setSelectedProject(event.target.value)}>
           {overview.projects.map(project => <option key={project._id} value={project._id}>{project.name}</option>)}
-        </select></label>}
+        </NativeSelect></label>}
       {overview.milestones.map(milestone => {
         const actions = [
           ...((overview.canManage && ['PENDING', 'REVISION_REQUESTED'].includes(milestone.status)) ? ['START'] : []),

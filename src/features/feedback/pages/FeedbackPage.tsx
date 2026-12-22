@@ -1,3 +1,4 @@
+import { NativeSelect } from '@/shared/ui/NativeSelect';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -239,18 +240,19 @@ export const FeedbackPage: React.FC = () => {
             >
               Feedback Category <span className="text-rose-600">*</span>
             </label>
-            <select
+            <NativeSelect
               id="feedback-category"
               value={category}
               onChange={(e) => setCategory(e.target.value as FeedbackCategory)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/20"
+              wrapperClassName="block w-full"
+              className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/20"
             >
               {FEEDBACK_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
 
           {/* Feedback Description */}

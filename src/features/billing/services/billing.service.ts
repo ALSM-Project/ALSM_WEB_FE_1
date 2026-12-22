@@ -225,8 +225,12 @@ export class BillingService {
     return apiClient.get(endpoint);
   }
 
-  async getContractDetail(contractIdOrNumber: string): Promise<any> {
-    return apiClient.get(`/enterprise-contracts/${contractIdOrNumber}`);
+  async getContractDetail(
+    contractIdOrNumber: string,
+    options?: { includeMedia?: boolean },
+  ): Promise<any> {
+    const query = options?.includeMedia === false ? '?includeMedia=false' : '';
+    return apiClient.get(`/enterprise-contracts/${contractIdOrNumber}${query}`);
   }
 
   async requestCustomerSigningOtp(contractId: string): Promise<{

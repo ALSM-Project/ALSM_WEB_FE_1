@@ -1,3 +1,4 @@
+import { NativeSelect } from '@/shared/ui/NativeSelect';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -535,7 +536,7 @@ export const CustomerContractsPage: React.FC = () => {
               <Filter className="w-3.5 h-3.5" />
               <span>Service Mode:</span>
             </div>
-            <select
+            <NativeSelect
               value={serviceModeFilter}
               onChange={(e) => setServiceModeFilter(e.target.value)}
               className="h-8 px-3 py-0 text-xs sm:text-sm border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-focus"
@@ -544,7 +545,7 @@ export const CustomerContractsPage: React.FC = () => {
               <option value="SELF_SERVICE">Platform-Based Modernization</option>
               <option value="WE_CONVERT_FOR_YOU">Managed Modernization Services</option>
               <option value="HYBRID">Hybrid SOW</option>
-            </select>
+            </NativeSelect>
           </div>
         </div>
       </div>
