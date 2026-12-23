@@ -476,11 +476,11 @@ export const FieldMappingPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">Component Type</label>
-              <NativeSelect
+              <NativeSelect variant="default"
                 value={selectedMapping.componentMapping.componentType}
                 onChange={(e) => handleUpdateCurrent('componentType', e.target.value)}
                 wrapperClassName="block w-full"
-                className="bg-white border border-slate-300 rounded-lg p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600 shadow-xs font-mono font-medium"
+                className="font-mono font-medium"
               >
                 <option value="Text Field">Text Field</option>
                 <option value="Password Input">Password Input</option>

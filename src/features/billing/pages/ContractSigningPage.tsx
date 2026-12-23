@@ -485,14 +485,14 @@ export const ContractSigningPage: React.FC = () => {
               </form>
             ) : (
               <form noValidate onSubmit={handleConfirmOtpSign} className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-4">
-                <h4 className="font-bold text-slate-800 text-sm">Xác thực mã OTP 6 chữ số để hoàn tất ký hợp đồng</h4>
+                <h4 className="font-bold text-slate-800 text-sm">Enter the 6-digit OTP to complete contract signing</h4>
                 <p className="text-xs text-slate-600">
                   {otpInfo?.channel === 'SMS'
-                    ? `Mã OTP đã được gửi qua SMS tới số điện thoại đăng ký ${otpInfo.maskedTarget}.`
-                    : `Mã OTP đã được gửi tới email ${otpInfo?.maskedTarget}${otpInfo?.registeredPhone ? ` (cổng SMS chưa cấu hình cho SĐT đăng ký ${otpInfo.registeredPhone})` : ''}.`}
+                    ? `The OTP has been sent by SMS to your registered phone number ${otpInfo.maskedTarget}.`
+                    : `The OTP has been sent to ${otpInfo?.maskedTarget}${otpInfo?.registeredPhone ? ` (SMS gateway is not configured for registered phone ${otpInfo.registeredPhone})` : ''}.`}
                 </p>
                 <Input
-                  label="Mã OTP (6 chữ số) *"
+                  label="OTP (6 digits) *"
                   inputMode="numeric"
                   maxLength={6}
                   value={otpCode}
@@ -506,7 +506,7 @@ export const ContractSigningPage: React.FC = () => {
                 {otpError && <p role="alert" className="text-xs font-medium text-rose-600">{otpError}</p>}
                 <div className="pt-2 flex justify-end gap-2">
                   <Button type="button" variant="outline" onClick={() => setSigningStep('FORM')} disabled={isSubmitting}>
-                    Quay lại
+                    Back
                   </Button>
                   <Button
                     type="submit"
@@ -514,7 +514,7 @@ export const ContractSigningPage: React.FC = () => {
                     disabled={isSubmitting || otpCode.trim().length !== 6}
                     className="bg-primary hover:bg-primary-hover active:bg-primary-active text-white px-6 py-2.5 flex items-center gap-2 font-bold shadow-md"
                   >
-                    {isSubmitting ? 'Đang xác thực OTP...' : 'Xác nhận OTP & Ký hợp đồng'}
+                    {isSubmitting ? 'Verifying OTP...' : 'Confirm OTP & Sign Contract'}
                   </Button>
                 </div>
               </form>

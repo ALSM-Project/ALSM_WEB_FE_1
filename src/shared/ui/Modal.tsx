@@ -12,16 +12,18 @@ export interface ModalProps {
   className?: string;
 }
 
+// Widths as values, capped to the viewport inline. Two Tailwind max-w classes on one element do not combine:
+// the one generated last wins, which made every modal as wide as the screen.
 const maxWidths = {
-  sm: 'max-w-sm',
-  md: 'max-w-md',
-  lg: 'max-w-lg',
-  xl: 'max-w-xl',
-  '2xl': 'max-w-2xl',
-  '3xl': 'max-w-3xl',
-  '4xl': 'max-w-4xl',
-  '5xl': 'max-w-5xl',
-  '6xl': 'max-w-6xl',
+  sm: '24rem',
+  md: '28rem',
+  lg: '32rem',
+  xl: '36rem',
+  '2xl': '42rem',
+  '3xl': '48rem',
+  '4xl': '56rem',
+  '5xl': '64rem',
+  '6xl': '72rem',
 };
 
 export const Modal: React.FC<ModalProps> = ({
@@ -57,7 +59,8 @@ export const Modal: React.FC<ModalProps> = ({
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidths[effectiveMaxWidth] || 'max-w-xl'} max-w-[calc(100vw-1.5rem)] bg-white border border-[#DCE3EC] rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[90dvh] my-auto ${className}`}
+        style={{ maxWidth: `min(${maxWidths[effectiveMaxWidth] || maxWidths.xl}, calc(100vw - 1.5rem))` }}
+        className={`w-full bg-white border border-[#DCE3EC] rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[90dvh] my-auto ${className}`}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}

@@ -536,10 +536,10 @@ export const CustomerContractsPage: React.FC = () => {
               <Filter className="w-3.5 h-3.5" />
               <span>Service Mode:</span>
             </div>
-            <NativeSelect
+            <NativeSelect variant="compact"
               value={serviceModeFilter}
               onChange={(e) => setServiceModeFilter(e.target.value)}
-              className="h-8 px-3 py-0 text-xs sm:text-sm border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-focus"
+              className="sm:text-sm"
             >
               <option value="ALL">All Modes</option>
               <option value="SELF_SERVICE">Platform-Based Modernization</option>

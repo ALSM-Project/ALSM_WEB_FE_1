@@ -322,11 +322,11 @@ describe('ContractDetailPage', () => {
       expect(billingService.requestCustomerSigningOtp).toHaveBeenCalledWith('ctr-001');
     });
 
-    const otpInput = await screen.findByLabelText(/Nhập mã OTP 6 chữ số/i);
+    const otpInput = await screen.findByLabelText(/Enter the 6-digit OTP/i);
     expect(screen.getByText(/\+84\*\*\*\*\*\*459/)).toBeInTheDocument();
 
     fireEvent.change(otpInput, { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: /Xác nhận OTP & Ký hợp đồng/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm OTP & Sign Contract/i }));
 
     await waitFor(() => {
       expect(billingService.signCustomerContract).toHaveBeenCalledWith(
