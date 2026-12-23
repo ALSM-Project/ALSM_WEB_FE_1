@@ -489,7 +489,7 @@ export const ContractSigningPage: React.FC = () => {
                 <p className="text-xs text-slate-600">
                   {otpInfo?.channel === 'SMS'
                     ? `The OTP has been sent by SMS to your registered phone number ${otpInfo.maskedTarget}.`
-                    : `The OTP has been sent to ${otpInfo?.maskedTarget}${otpInfo?.registeredPhone ? ` (SMS gateway is not configured for registered phone ${otpInfo.registeredPhone})` : ''}.`}
+                    : `The OTP has been sent to ${otpInfo?.maskedTarget}.`}
                 </p>
                 <Input
                   label="OTP (6 digits) *"

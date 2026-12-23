@@ -697,10 +697,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                     ) : (
                       <>
                         The 6-digit OTP has been sent to{' '}
-                        <strong className="font-mono">{otpInfo?.maskedTarget}</strong>
-                        {otpInfo?.registeredPhone
-                          ? ` (SMS gateway is not configured for registered phone ${otpInfo.registeredPhone})`
-                          : ''}.
+                        <strong className="font-mono">{otpInfo?.maskedTarget}</strong>.
                       </>
                     )}
                   </p>
