@@ -1,5 +1,5 @@
 import { NativeSelect } from '@/shared/ui/NativeSelect';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams, useLocation, Link } from 'react-router-dom';
 import {
   Search,
@@ -37,7 +37,11 @@ import { CobolTranspilerPipeline } from '../components/CobolTranspilerPipeline';
 import { ValidateBuildView } from '../components/ValidateBuildView';
 import { BulkConvertModal } from '../components/BulkConvertModal';
 import {
-  POLL_INTERVAL_MS,
+  FULL_REFRESH_EVERY,
+  LARGE_LIST_THRESHOLD,
+  latestUpdatedAt,
+  mergeChangedScreens,
+  pollIntervalFor,
   reconcileTracked,
   sameScreens,
   shouldPoll,
@@ -147,15 +151,29 @@ export const ScreensListPage: React.FC = () => {
       });
   }, [projectId]);
 
-  const refreshScreens = useCallback(() => {
-    conversionService
-      .getScreens(projectId)
-      .then((data) => {
+  // The list the refresh starts from; a ref, so a refresh does not restart the polling timer.
+  const assetsRef = useRef<typeof allAssets>([]);
+  useEffect(() => {
+    assetsRef.current = allAssets;
+  }, [allAssets]);
+
+  /** `changedOnly` asks the backend just for the screens changed since the newest one already on the page. */
+  const refreshScreens = useCallback(
+    async (changedOnly = false) => {
+      try {
+        const current = assetsRef.current;
+        const since = changedOnly ? latestUpdatedAt(current) : undefined;
+        const data = since
+          ? mergeChangedScreens(current, await conversionService.getScreens(projectId, since))
+          : await conversionService.getScreens(projectId);
         setAllAssets((prev) => (sameScreens(prev, data) ? prev : data));
         setTrackedConversions((prev) => reconcileTracked(prev, data, Date.now()));
-      })
-      .catch(() => {});
-  }, [projectId]);
+      } catch {
+        // the next refresh tries again
+      }
+    },
+    [projectId],
+  );
 
   useEffect(() => {
     loadScreens();
@@ -165,10 +183,37 @@ export const ScreensListPage: React.FC = () => {
 
   useEffect(() => {
     if (!pollingActive) return;
-    const timer = window.setInterval(() => {
-      refreshScreens();
-    }, POLL_INTERVAL_MS);
-    return () => window.clearInterval(timer);
+    let stopped = false;
+    let timer: number | undefined;
+    let round = 0;
+    // The next refresh is scheduled when the previous one has finished, so slow answers never pile up, and
+    // nothing is asked while the tab is hidden. A big list is refreshed less often and, between full
+    // refreshes, only for the screens that changed.
+    const schedule = () => {
+      if (stopped) return;
+      timer = window.setTimeout(() => void run(), pollIntervalFor(assetsRef.current.length));
+    };
+    const run = async () => {
+      if (stopped) return;
+      if (!document.hidden) {
+        const large = assetsRef.current.length > LARGE_LIST_THRESHOLD;
+        round += 1;
+        await refreshScreens(large && round % FULL_REFRESH_EVERY !== 0);
+      }
+      schedule();
+    };
+    const onVisible = () => {
+      if (document.hidden || stopped) return;
+      window.clearTimeout(timer);
+      void run();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    schedule();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [pollingActive, refreshScreens]);
 
   const handleDeleteScreen = async () => {
@@ -728,11 +773,11 @@ export const ScreensListPage: React.FC = () => {
             </div>
 
             <div className="flex space-x-3">
-              <NativeSelect
+              <NativeSelect variant="compact"
                 aria-label="Filter by status"
                 value={statusFilter}
                 onChange={(e) => handleStatusFilterChange(e.target.value)}
-                className="h-8 px-3 py-0 bg-[#F7F9FC] border border-[#D9E2EC] text-[#091E42] text-xs font-semibold rounded-xl focus:outline-none focus:ring-2 focus:ring-focus"
+                className="font-semibold"
               >
                 <option value="ALL">Status: All</option>
                 <option value="READY">Ready</option>

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   createConversion: vi.fn(),
   saveScreenCode: vi.fn(),
   triggerValidation: vi.fn(),
+  getLatestAiRemediation: vi.fn().mockResolvedValue(null),
+  applyAiRemediation: vi.fn(),
 }));
 
 vi.mock('../services/conversion.service', () => ({
@@ -27,6 +29,9 @@ vi.mock('../services/conversion.service', () => ({
     getConversionResult: mocks.getConversionResult,
     getFieldMappings: mocks.getFieldMappings,
     createConversion: mocks.createConversion,
+    // The page looks up a patch still waiting for approval when it opens.
+    getLatestAiRemediation: mocks.getLatestAiRemediation,
+    applyAiRemediation: mocks.applyAiRemediation,
     saveScreenCode: mocks.saveScreenCode,
   },
 }));
@@ -397,5 +402,36 @@ describe('ConvertScreenPage - COBOL program', () => {
 
     expect(await screen.findByText('MODEL01.cbl')).toBeInTheDocument();
     expect(screen.getByText('COBOL → Java')).toBeInTheDocument();
+  });
+
+  it('shows a patch waiting for approval and applies it only when the user approves', async () => {
+    mocks.getScreenById.mockResolvedValue(cobolScreen);
+    mocks.getLatestConversion.mockResolvedValue({
+      id: 'job-err',
+      status: 'FAILED',
+      errorCode: 'COBOL_SYNTAX_ERROR',
+      errorMessage: 'ParseException at line 4',
+      createdAt: '2026-09-25T00:00:00.000Z',
+    });
+    mocks.getFieldMappings.mockResolvedValue([]);
+    const proposal = {
+      runId: 'run-1',
+      projectId: 'proj-acme',
+      screenId: 'scr-1',
+      status: 'AWAITING_APPROVAL',
+      requiresReview: true,
+      parserVerified: true,
+      semanticWarnings: ['touches COMPUTE'],
+      patches: [{ search: 'OLD LINE', replace: 'NEW LINE' }],
+    };
+    mocks.getLatestAiRemediation.mockResolvedValue(proposal);
+    mocks.applyAiRemediation.mockResolvedValue({ ...proposal, status: 'COMPLETED', conversionJobId: 'job-new' });
+
+    renderPage();
+
+    const approve = await screen.findByRole('button', { name: /Approve & apply patch/i });
+    expect(mocks.applyAiRemediation).not.toHaveBeenCalled();
+    fireEvent.click(approve);
+    await waitFor(() => expect(mocks.applyAiRemediation).toHaveBeenCalledWith(expect.any(String), expect.any(String), 'run-1'));
   });
 });

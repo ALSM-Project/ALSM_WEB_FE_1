@@ -487,12 +487,12 @@ export const ValidateBuildView: React.FC<ValidateBuildViewProps> = ({
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {completedEntries.length > 1 && (
-              <NativeSelect
+              <NativeSelect variant="compact"
                 aria-label="Select program scope for AI validation"
                 value={selectedScope}
                 disabled={isAiRunning}
                 onChange={(e) => setSelectedScope(e.target.value)}
-                className="h-9 px-3 text-xs bg-[#F8FAFC] border border-[#DCE3EC] rounded-lg text-[#17263A] outline-none focus:border-focus"
+                className="h-9"
               >
                 <option value="ALL">All Completed Programs ({completedEntries.length})</option>
                 {completedEntries.map((entry) => (

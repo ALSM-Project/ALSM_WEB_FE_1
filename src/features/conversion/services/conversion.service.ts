@@ -39,6 +39,7 @@ function toLegacyScreen(record: ScreenRecordDto): LegacyScreen {
     status: SCREEN_STATUS_LABELS[record.status],
     framework: targetFrameworkFor(record.sourceType),
     lastUpdated: new Date(record.updatedAt).toLocaleString(),
+    updatedAt: record.updatedAt,
     sizeKb: record.sizeBytes ? Math.round(record.sizeBytes / 1024) : undefined,
     inputReference: record.inputReference,
   };
@@ -71,8 +72,10 @@ interface FieldMappingResponse {
 
 export class ConversionService {
   /** Real, backend-persisted screens — a screen only exists once a real source file has been uploaded (see uploadSource). No in-memory or seeded fallback list. */
-  async getScreens(projectId: string): Promise<LegacyScreen[]> {
-    const records = await apiClient.get<ScreenRecordDto[]>(`/projects/${projectId}/screens`);
+  /** `updatedAfter` (ISO) returns only the screens changed since then. */
+  async getScreens(projectId: string, updatedAfter?: string): Promise<LegacyScreen[]> {
+    const query = updatedAfter ? `?updatedAfter=${encodeURIComponent(updatedAfter)}` : '';
+    const records = await apiClient.get<ScreenRecordDto[]>(`/projects/${projectId}/screens${query}`);
     return records.map(toLegacyScreen);
   }
 
@@ -368,6 +371,17 @@ export class ConversionService {
     );
   }
 
+  /** Approves a proposed AI patch (run status AWAITING_APPROVAL): applies it and re-runs the conversion. */
+  async applyAiRemediation(
+    projectId: string,
+    screenId: string,
+    runId: string,
+  ): Promise<AiRemediationRunDto> {
+    return apiClient.post<AiRemediationRunDto>(
+      `/projects/${projectId}/screens/${screenId}/ai-remediate/${runId}/apply`,
+    );
+  }
+
   async getLatestAiRemediation(
     projectId: string,
     screenId: string,
@@ -388,6 +402,7 @@ export interface AiRemediationRunDto {
     | 'AI_ANALYZING'
     | 'VALIDATING_PATCH'
     | 'RECONVERTING'
+    | 'AWAITING_APPROVAL'
     | 'COMPLETED'
     | 'REQUIRES_REVIEW'
     | 'FAILED';
@@ -409,6 +424,8 @@ export interface AiRemediationRunDto {
   conversionJobId?: string;
   errorCode?: string;
   errorMessage?: string;
+  attempts?: number;
+  approvedBy?: string;
 }
 
 export const conversionService = new ConversionService();

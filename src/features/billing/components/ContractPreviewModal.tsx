@@ -255,19 +255,28 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
         ...(signatureDataUrl ? { signatureImageUrl: signatureDataUrl } : {}),
       });
 
-      const updated = await billingService.getContractDetail(contractId);
-      setCurrentContract(updated);
+      // The signature is already stored: close the dialog right away and refresh the details afterwards.
       setShowSignDialog(false);
-      onContractUpdated?.(updated);
+      setSigningLoading(false);
       toast.success('Digital signature verified with OTP! The contract is now legally binding and bank transfer information is ready.', {
         title: 'Signing Successful',
         duration: 6000,
       });
+      try {
+        const updated = await billingService.getContractDetail(contractId);
+        setCurrentContract(updated);
+        onContractUpdated?.(updated);
+      } catch (refreshError) {
+        console.error('[ContractPreviewModal] Refresh after signing failed:', refreshError);
+        toast.error('The contract was signed, but its details could not be refreshed. Please reload the page.', {
+          title: 'Refresh Failed',
+        });
+      }
     } catch (err: any) {
       console.error('[ContractPreviewModal] Signing failed:', err);
       const detailMessages = Array.isArray(err?.details)
         ? err.details
-            .map((d: any) => (typeof d === 'string' ? d : d?.messageVi || d?.messageEn || d?.message))
+            .map((d: any) => (typeof d === 'string' ? d : d?.messageEn || d?.messageVi || d?.message))
             .filter(Boolean)
         : [];
       const errorText =
@@ -677,20 +686,20 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                 <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 text-blue-900 space-y-1.5">
                   <div className="font-bold text-sm flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-blue-700 shrink-0" />
-                    <span>Xác thực mã OTP ký hợp đồng</span>
+                    <span>Verify contract signing OTP</span>
                   </div>
                   <p className="text-xs sm:text-sm text-blue-800 leading-relaxed">
                     {otpInfo?.channel === 'SMS' ? (
                       <>
-                        Mã OTP gồm 6 chữ số đã được gửi qua SMS tới số điện thoại đăng ký{' '}
+                        The 6-digit OTP has been sent by SMS to your registered phone number{' '}
                         <strong className="font-mono">{otpInfo.maskedTarget}</strong>.
                       </>
                     ) : (
                       <>
-                        Mã OTP gồm 6 chữ số đã được gửi tới email{' '}
+                        The 6-digit OTP has been sent to{' '}
                         <strong className="font-mono">{otpInfo?.maskedTarget}</strong>
                         {otpInfo?.registeredPhone
-                          ? ` (cổng SMS chưa cấu hình cho SĐT đăng ký ${otpInfo.registeredPhone})`
+                          ? ` (SMS gateway is not configured for registered phone ${otpInfo.registeredPhone})`
                           : ''}.
                       </>
                     )}
@@ -699,7 +708,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
 
                 <div>
                   <label htmlFor="contract-signing-otp-0" className="block font-semibold text-slate-700 mb-2.5 text-xs sm:text-sm">
-                    Nhập mã OTP 6 chữ số *
+                    Enter the 6-digit OTP *
                   </label>
                   <div
                     className="flex items-center justify-center gap-2 sm:gap-3"
@@ -719,7 +728,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                         <input
                           key={idx}
                           id={`contract-signing-otp-${idx}`}
-                          aria-label={idx === 0 ? 'Nhập mã OTP 6 chữ số' : `Chữ số OTP thứ ${idx + 1}`}
+                          aria-label={idx === 0 ? 'Enter the 6-digit OTP' : `OTP digit ${idx + 1}`}
                           type="text"
                           inputMode="numeric"
                           autoComplete={idx === 0 ? 'one-time-code' : 'off'}
@@ -777,7 +786,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                 </div>
 
                 <div className="flex items-center justify-between text-xs text-slate-600">
-                  <span>Mã OTP có hiệu lực trong 5 phút.</span>
+                  <span>The OTP is valid for 5 minutes.</span>
                   <button
                     type="button"
                     disabled={signingLoading || otpCooldown > 0}
@@ -786,13 +795,13 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                       if (id) {
                         setSigningLoading(true);
                         void requestSigningOtp(id)
-                          .catch((err: any) => setOtpError(err?.message || 'Không thể gửi lại OTP.'))
+                          .catch((err: any) => setOtpError(err?.message || 'Unable to resend the OTP.'))
                           .finally(() => setSigningLoading(false));
                       }
                     }}
                     className="font-semibold text-blue-700 hover:underline disabled:text-slate-400 disabled:no-underline cursor-pointer"
                   >
-                    {otpCooldown > 0 ? `Gửi lại OTP sau ${otpCooldown}s` : 'Gửi lại mã OTP'}
+                    {otpCooldown > 0 ? `Resend OTP in ${otpCooldown}s` : 'Resend OTP'}
                   </button>
                 </div>
 
@@ -807,7 +816,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                     disabled={signingLoading}
                     className="h-10 sm:h-11 px-5 text-sm"
                   >
-                    Quay lại
+                    Back
                   </Button>
                   <Button
                     type="submit"
@@ -818,7 +827,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                       'Verifying OTP & Signing...'
                     ) : (
                       <span className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4" /> Xác nhận OTP &amp; Ký hợp đồng
+                        <CheckCircle2 className="w-4 h-4" /> Confirm OTP &amp; Sign Contract
                       </span>
                     )}
                   </Button>
